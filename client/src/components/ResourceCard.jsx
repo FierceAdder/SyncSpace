@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, FileText, Play, ExternalLink, ThumbsUp, ThumbsDown, Bookmark, Trash2, AlertTriangle, X, FileIcon, PenLine, Download, MessageCircle } from 'lucide-react';
-import { isBookmarked, toggleBookmark } from '../utils/bookmarks';
+import { useBookmarks } from '../context/BookmarksContext';
 import Avatar from './Avatar';
 import Count from './Count';
 import Highlight from './Highlight';
@@ -26,13 +26,13 @@ function formatFileSize(bytes) {
 }
 
 export default function ResourceCard({ resource, onVote, onDelete, canDelete, showGroup = false, style, onViewArticle, onViewChat, onDownload, query }) {
-  const [bookmarked, setBookmarked] = useState(isBookmarked(resource._id));
+  const { isBookmarked, toggleBookmark } = useBookmarks();
+  const bookmarked = isBookmarked(resource._id);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const handleBookmark = (e) => {
     e.stopPropagation();
-    const result = toggleBookmark(resource._id);
-    setBookmarked(result);
+    toggleBookmark(resource._id);
   };
 
   const handleVote = (type, e) => {
@@ -146,7 +146,7 @@ export default function ResourceCard({ resource, onVote, onDelete, canDelete, sh
                   <ThumbsDown size={14} />
                   <Count value={downvoteCount} />
                 </button>
-                <button className={`bookmark-btn ${bookmarked ? 'bookmarked' : ''}`} onClick={handleBookmark} title="Bookmark">
+                <button className={`bookmark-btn ${bookmarked ? 'bookmarked' : ''}`} onClick={handleBookmark} title="Bookmark" aria-pressed={bookmarked}>
                   <Bookmark size={14} />
                 </button>
                 {onViewChat && (

@@ -8,6 +8,8 @@ const router = express.Router();
 const jwtSecret = process.env.JWT_SECRET;
 const verifyToken = require('../middleware/auth');
 const rateLimit = require('../middleware/rateLimit');
+const { requireResourceMember } = require('../middleware/membership');
+const { isValidObjectId } = require('mongoose');
 const { generatePresignedUploadUrl } = require('../utils/s3');
 
 // Multer for avatar upload (memory storage, then push to S3)
@@ -275,5 +277,39 @@ router.put('/update-avatar', verifyToken, async (req, res) => {
     }
 });
 
+
+// Every saved id, and the newest 100 in full
+router.get('/bookmarks', verifyToken, async (req, res) => {
+    const user = await User.findById(req.user.id).select('Bookmarks Groups_Part_Of').lean();
+    if (!user) return res.status(404).json({ message: "User Not Found." });
+    const visible = new Set((await Resource.distinct('_id', {
+        _id: { $in: user.Bookmarks || [] },
+        Group_Posted_In: { $in: user.Groups_Part_Of }
+    })).map(String));
+    const ids = (user.Bookmarks || []).map(String).filter(id => visible.has(id)).reverse();
+    const found = await Resource.find({ _id: { $in: ids.slice(0, 100) } })
+        .populate('Posted_By', 'UserName Avatar_Url')
+        .populate('Group_Posted_In', 'Group_Name')
+        .lean();
+    const resources = found.sort((a, b) => ids.indexOf(String(a._id)) - ids.indexOf(String(b._id)));
+    res.json({ ids, resources });
+});
+
+// Bookmarks used to live in the browser; this brings them over
+router.post('/bookmarks/import', verifyToken, async (req, res) => {
+    if (!Array.isArray(req.body?.ids)) return res.status(400).json({ message: "Invalid request." });
+    const ids = req.body.ids.filter(id => typeof id === 'string' && isValidObjectId(id)).slice(0, 500);
+    const user = await User.findById(req.user.id).select('Groups_Part_Of').lean();
+    if (!user) return res.status(404).json({ message: "User Not Found." });
+    const own = await Resource.distinct('_id', { _id: { $in: ids }, Group_Posted_In: { $in: user.Groups_Part_Of } });
+    await User.updateOne({ _id: req.user.id }, { $addToSet: { Bookmarks: { $each: own } } });
+    res.json({ message: "Bookmarks imported." });
+});
+
+router.put('/bookmarks/:resourceId', verifyToken, requireResourceMember, async (req, res) => {
+    const change = req.body?.saved ? '$addToSet' : '$pull';
+    await User.updateOne({ _id: req.user.id }, { [change]: { Bookmarks: req.resource._id } });
+    res.json({ message: "Bookmark updated." });
+});
 
 module.exports = router;

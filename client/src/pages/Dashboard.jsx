@@ -4,7 +4,6 @@ import api from '../api/api';
 import ResourceCard from '../components/ResourceCard';
 import StatsDetailModal from '../components/StatsDetailModal';
 import ArticleViewer from '../components/ArticleViewer';
-import { isBookmarked, toggleBookmark } from '../utils/bookmarks';
 import { useToast } from '../context/ToastContext';
 import './Dashboard.css';
 
@@ -127,8 +126,6 @@ export default function Dashboard() {
         isOpen={!!viewingArticle}
         onClose={() => setViewingArticle(null)}
         onVote={handleVote}
-        onBookmark={(id) => toggleBookmark(id)}
-        bookmarked={viewingArticle ? isBookmarked(viewingArticle._id) : false}
       />
     </div>
   );

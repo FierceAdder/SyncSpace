@@ -14,7 +14,6 @@ import JoinCode from '../components/JoinCode';
 import CommentThread from '../components/CommentThread';
 import { Copy, Crown, Users, RefreshCw, Trash2, LogOut, Plus, Link, Play, FileText, Check, Pencil, Save, X, PenLine, FileIcon, MessageCircle, Eye, EyeOff } from 'lucide-react';
 import { copyToClipboard } from '../utils/helpers';
-import { isBookmarked, toggleBookmark } from '../utils/bookmarks';
 import './GroupView.css';
 
 export default function GroupView() {
@@ -563,8 +562,6 @@ export default function GroupView() {
         isOpen={!!viewingArticle}
         onClose={() => setViewingArticle(null)}
         onVote={handleVote}
-        onBookmark={(id) => toggleBookmark(id)}
-        bookmarked={viewingArticle ? isBookmarked(viewingArticle._id) : false}
       />
 
       {/* Chat Modal */}

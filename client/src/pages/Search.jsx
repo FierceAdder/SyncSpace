@@ -4,7 +4,6 @@ import { Search as SearchIcon, X, SlidersHorizontal, ArrowUpDown, Clock, ThumbsU
 import api from '../api/api';
 import ResourceCard from '../components/ResourceCard';
 import ArticleViewer from '../components/ArticleViewer';
-import { isBookmarked, toggleBookmark } from '../utils/bookmarks';
 import { useToast } from '../context/ToastContext';
 import useExit from '../hooks/useExit';
 import './Search.css';
@@ -210,8 +209,6 @@ export default function SearchPage() {
         isOpen={!!viewingArticle}
         onClose={() => setViewingArticle(null)}
         onVote={handleVote}
-        onBookmark={(id) => toggleBookmark(id)}
-        bookmarked={viewingArticle ? isBookmarked(viewingArticle._id) : false}
       />
     </div>
   );

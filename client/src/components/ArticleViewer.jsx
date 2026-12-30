@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useBookmarks } from '../context/BookmarksContext';
 import { X, ThumbsUp, ThumbsDown, Bookmark, Calendar, User } from 'lucide-react';
 import Avatar from './Avatar';
 import CommentThread from './CommentThread';
@@ -7,7 +8,9 @@ import useExit from '../hooks/useExit';
 import { sanitizeArticle } from '../utils/sanitize';
 import './ArticleViewer.css';
 
-export default function ArticleViewer({ resource, isOpen, onClose, onVote, onBookmark, bookmarked }) {
+export default function ArticleViewer({ resource, isOpen, onClose, onVote }) {
+  const { isBookmarked, toggleBookmark } = useBookmarks();
+  const bookmarked = !!resource && isBookmarked(resource._id);
   const overlayRef = useRef(null);
   useExit(overlayRef, isOpen && !!resource);
 
@@ -78,7 +81,8 @@ export default function ArticleViewer({ resource, isOpen, onClose, onVote, onBoo
                 </button>
                 <button
                   className={`bookmark-btn-viewer ${bookmarked ? 'bookmarked' : ''}`}
-                  onClick={() => onBookmark?.(resource._id)}
+                  onClick={() => toggleBookmark(resource._id)}
+                  aria-pressed={bookmarked}
                   title="Bookmark"
                 >
                   <Bookmark size={16} />

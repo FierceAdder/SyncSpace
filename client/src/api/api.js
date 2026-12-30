@@ -55,6 +55,10 @@ const api = {
   updateAvatar: (fileName, contentType) => request('/user/update-avatar', { method: 'PUT', body: JSON.stringify({ fileName, contentType }) }),
   getGroupsDetail: () => request('/user/groups-detail'),
   
+  getBookmarks: () => request('/user/bookmarks'),
+  setBookmark: (resourceId, saved) => request(`/user/bookmarks/${resourceId}`, { method: 'PUT', body: JSON.stringify({ saved }) }),
+  importBookmarks: (ids) => request('/user/bookmarks/import', { method: 'POST', body: JSON.stringify({ ids }) }),
+
   // Groups
   createGroup: (Group_Name, Description = '') => request('/groups/create', { method: 'POST', body: JSON.stringify({ Group_Name, Description }) }),
   joinGroup: (Join_Code) => request('/groups/join', { method: 'POST', body: JSON.stringify({ Join_Code }) }),

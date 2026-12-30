@@ -7,6 +7,7 @@ const User = require('../models/User');
 // so a failure part-way can be retried.
 async function deleteResourceData(resourceIds) {
     await Comment.deleteMany({ Resource_Id: { $in: resourceIds } });
+    await User.updateMany({ Bookmarks: { $in: resourceIds } }, { $pull: { Bookmarks: { $in: resourceIds } } });
     await Resource.deleteMany({ _id: { $in: resourceIds } });
 }
 
