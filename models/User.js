@@ -9,6 +9,8 @@ const userSchema = new mongoose.Schema({
     UserName : String,
     Avatar_Url : { type: String, default: '' },
     About : { type: String, maxlength: 250, default: '' },
+    Reset_Hash : { type: String, index: true, sparse: true },
+    Reset_Expires : Date,
     Joined_At : { type: Date, default: Date.now }
 });
 

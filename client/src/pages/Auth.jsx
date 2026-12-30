@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useTheme } from '../context/ThemeContext';
@@ -115,11 +115,15 @@ export default function Auth() {
             </div>
 
             <div className="form-group">
-              <label>Password</label>
+              <div className="auth-label-row">
+                <label htmlFor="password">Password</label>
+                {mode === 'login' && <Link className="auth-terms-link" to="/reset-password">Forgot password?</Link>}
+              </div>
               <div className="input-wrapper">
                 <Lock size={16} className="input-icon" />
                 <input
                   className="input-field"
+                  id="password"
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••"
                   value={password}

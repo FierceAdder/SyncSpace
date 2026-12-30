@@ -47,6 +47,9 @@ const api = {
   register: (body) => request('/user/register', { method: 'POST', body: JSON.stringify(body) }),
   login: (body) => request('/user/login', { method: 'POST', body: JSON.stringify(body) }),
   
+  forgotPassword: (Email) => request('/user/forgot-password', { method: 'POST', body: JSON.stringify({ Email }) }),
+  resetPassword: (token, newPassword) => request('/user/reset-password', { method: 'POST', body: JSON.stringify({ token, newPassword }) }),
+
   // Profile
   getProfile: () => request('/user/profile'),
   updateUsername: (newUsername) => request('/user/update-username', { method: 'PUT', body: JSON.stringify({ newUsername }) }),

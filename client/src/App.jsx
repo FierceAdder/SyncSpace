@@ -8,6 +8,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import Landing from './pages/Landing';
 import Auth from './pages/Auth';
+import ResetPassword from './pages/ResetPassword';
 import Dashboard from './pages/Dashboard';
 import GroupView from './pages/GroupView';
 import SearchPage from './pages/Search';
@@ -24,6 +25,7 @@ export default function App() {
               {/* Public */}
               <Route path="/" element={<Landing />} />
               <Route path="/login" element={<Auth />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/register" element={<Auth />} />
 
               {/* Protected */}

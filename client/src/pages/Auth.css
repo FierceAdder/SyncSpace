@@ -272,3 +272,25 @@
   padding-top: var(--space-lg);
   border-top: var(--border-subtle);
 }
+
+.auth-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-md);
+  font-size: 0.85rem;
+}
+
+/* Password reset: the form alone */
+.auth-page-single .auth-home {
+  position: absolute;
+  top: var(--space-xl);
+  left: var(--space-xl);
+}
+.auth-page-single .auth-switch {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-sm) var(--space-lg);
+}
+.auth-page-single .auth-form-header p { overflow-wrap: anywhere; }
