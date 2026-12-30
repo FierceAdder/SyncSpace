@@ -1,0 +1,8 @@
+.join-code-value {
+  display: inline-flex;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}
+.join-code-value span { animation: rollIn 320ms var(--ease-out) backwards; }

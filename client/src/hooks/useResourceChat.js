@@ -8,6 +8,10 @@ export default function useResourceChat(resourceId) {
   const [loading, setLoading] = useState(true);
   const [typingUser, setTypingUser] = useState(null);
 
+  const addOnce = useCallback((comment) => {
+    setComments(prev => prev.some(c => c._id === comment._id) ? prev : [...prev, comment]);
+  }, []);
+
   // Initial load
   useEffect(() => {
     if (!resourceId) return;
@@ -27,11 +31,7 @@ export default function useResourceChat(resourceId) {
     socket.emit('join_resource', resourceId);
 
     socket.on('new_comment', (comment) => {
-      setComments(prev => {
-        // Avoid duplicates
-        if (prev.some(c => c._id === comment._id)) return prev;
-        return [...prev, comment];
-      });
+      addOnce(comment);
     });
 
     socket.on('delete_comment', ({ commentId }) => {
@@ -53,24 +53,24 @@ export default function useResourceChat(resourceId) {
       socket.off('user_typing');
       socket.off('user_stop_typing');
     };
-  }, [socket, isConnected, resourceId]);
+  }, [socket, isConnected, resourceId, addOnce]);
 
   const sendComment = useCallback(async (content) => {
     if (!content.trim()) return;
     try {
       const data = await api.addComment(resourceId, content.trim());
-      // The socket will broadcast so we don't need to manually add
+      addOnce(data.comment); // the socket broadcasts it too, unless it is offline
       return data.comment;
     } catch (err) {
       console.error('Failed to send comment:', err);
       throw err;
     }
-  }, [resourceId]);
+  }, [resourceId, addOnce]);
 
   const deleteComment = useCallback(async (commentId) => {
     try {
       await api.deleteComment(commentId);
-      // The socket will broadcast so we don't need to manually remove
+      setComments(prev => prev.filter(c => c._id !== commentId));
     } catch (err) {
       console.error('Failed to delete comment:', err);
       throw err;

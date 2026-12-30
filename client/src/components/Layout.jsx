@@ -104,7 +104,11 @@ export default function Layout() {
         className="main-content"
         style={{ marginLeft: sidebarWidth, transition: 'margin-left var(--transition-normal)' }}
       >
-        <Outlet />
+        {/* Keyed so each page fades in. Opacity only: a transform here would
+            re-anchor the fixed modals and add button inside pages. */}
+        <div key={location.pathname} className="page-enter">
+          <Outlet />
+        </div>
       </main>
     </div>
   );

@@ -118,9 +118,9 @@ export default function FileUploadZone({ groupId, onUploadComplete, onError }) {
             <Upload size={28} />
           </div>
           <p className="file-upload-text">
-            <strong>Drop a file here</strong> or click to browse
+            <strong>Drop a file here</strong> or browse
           </p>
-          <p className="file-upload-hint">PDF, Docs, Images, ZIP — up to 10MB</p>
+          <p className="file-upload-hint">PDF, documents, images or ZIP, up to 10 MB</p>
           <label className="file-upload-terms" onClick={e => e.stopPropagation()}>
             <input
               type="checkbox"
@@ -148,7 +148,7 @@ export default function FileUploadZone({ groupId, onUploadComplete, onError }) {
           </div>
           {uploading && !uploaded && (
             <div className="file-upload-progress-bar">
-              <div className="file-upload-progress-fill" style={{ width: `${progress}%` }} />
+              <div className="file-upload-progress-fill" style={{ transform: `scaleX(${progress / 100})` }} />
             </div>
           )}
           {uploaded && (

@@ -4,7 +4,7 @@ export function getInitials(name) {
 }
 
 export function getAvatarColor(name) {
-  if (!name) return 'hsl(210, 90%, 40%)';
+  if (!name) return 'hsl(210, 38%, 34%)';
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
     hash = name.charCodeAt(i) + ((hash << 5) - hash);
@@ -12,7 +12,7 @@ export function getAvatarColor(name) {
   const hue = Math.abs(hash) % 360;
   // Avoid yellows/light greens (50-90 hue range) which look washed out
   const adjustedHue = (hue >= 50 && hue <= 90) ? hue + 120 : hue;
-  return `hsl(${adjustedHue}, 85%, 38%)`;
+  return `hsl(${adjustedHue}, 38%, 34%)`;
 }
 
 export function timeAgo(dateString) {

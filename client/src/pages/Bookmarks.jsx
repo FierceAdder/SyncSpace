@@ -60,7 +60,7 @@ export default function Bookmarks() {
           <div className="empty-state glass">
             <Bookmark size={48} strokeWidth={1} />
             <h3>No bookmarks yet</h3>
-            <p>Click the bookmark icon on any resource to save it here.</p>
+            <p>Tap the bookmark on any resource to keep it here.</p>
           </div>
         ) : (
           <div className="resources-grid">
@@ -71,7 +71,7 @@ export default function Bookmarks() {
                 onVote={handleVote}
                 canDelete={false}
                 showGroup={true}
-                style={{ animationDelay: `${i * 0.06}s` }}
+                style={{ animationDelay: `${Math.min(i, 8) * 0.05}s` }}
               />
             ))}
           </div>

@@ -10,7 +10,7 @@ export default function ConfirmDialog({ isOpen, onClose, onConfirm, title, messa
             <div style={{
               padding: '8px',
               borderRadius: 'var(--radius-md)',
-              background: 'hsla(0, 85%, 60%, 0.12)',
+              background: 'var(--color-error-subtle)',
               color: 'var(--color-error)',
               flexShrink: 0,
             }}>
