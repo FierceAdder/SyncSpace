@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
+import { sanitizeArticle } from '../utils/sanitize';
 import './ArticleEditor.css';
 
 const modules = {
@@ -21,7 +22,7 @@ const formats = [
   'link', 'image', 'color', 'background',
 ];
 
-export default function ArticleEditor({ value, onChange, placeholder = 'Start writing your article...' }) {
+export default function ArticleEditor({ value, onChange, placeholder = 'Start writing' }) {
   const [isPreview, setIsPreview] = useState(false);
   const quillRef = useRef(null);
 
@@ -45,14 +46,14 @@ export default function ArticleEditor({ value, onChange, placeholder = 'Start wr
             className={`article-tab ${!isPreview ? 'active' : ''}`}
             onClick={() => setIsPreview(false)}
           >
-            ✏️ Write
+            <span className="hl">Write</span>
           </button>
           <button
             type="button"
             className={`article-tab ${isPreview ? 'active' : ''}`}
             onClick={() => setIsPreview(true)}
           >
-            👁 Preview
+            <span className="hl">Preview</span>
           </button>
         </div>
         <div className="article-editor-stats">
@@ -64,7 +65,7 @@ export default function ArticleEditor({ value, onChange, placeholder = 'Start wr
       {isPreview ? (
         <div
           className="article-preview ql-editor"
-          dangerouslySetInnerHTML={{ __html: value || '<p style="opacity:0.5">Nothing to preview yet...</p>' }}
+          dangerouslySetInnerHTML={{ __html: sanitizeArticle(value) || '<p style="opacity:0.5">Nothing to preview yet</p>' }}
         />
       ) : (
         <ReactQuill

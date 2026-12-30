@@ -25,12 +25,7 @@
   font-weight: 500;
   border-radius: var(--radius-sm);
   color: var(--color-text-secondary);
-  transition: all var(--transition-fast);
-}
-
-.article-tab.active {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
+  transition: var(--transition-ui);
 }
 
 .article-tab:hover:not(.active) {
@@ -40,7 +35,7 @@
 .article-editor-stats {
   display: flex;
   gap: 12px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--color-text-tertiary);
 }
 

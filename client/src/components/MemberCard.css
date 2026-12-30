@@ -2,22 +2,24 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-md);
   padding: var(--space-md) var(--space-lg);
   border-radius: var(--radius-md);
-  transition: transform var(--transition-fast);
+  animation: fadeInUp 360ms var(--ease-out) backwards;
 }
 
-.member-card:hover {
-  transform: translateX(4px);
-}
+.member-card .btn-danger { flex: none; }
 
 .member-info {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-md);
 }
 
 .member-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -35,16 +37,12 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
-  background: hsla(38, 95%, 55%, 0.12);
-  color: var(--color-warning);
+  color: var(--color-text-secondary);
 }
 
+.member-email svg { flex: none; }
 .member-email {
   display: flex;
   align-items: center;

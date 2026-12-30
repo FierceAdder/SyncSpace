@@ -5,6 +5,10 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import api from '../api/api';
 import Avatar from './Avatar';
+import NotificationBell from './NotificationBell';
+import Highlight from './Highlight';
+import useExit from '../hooks/useExit';
+import { openLink } from '../utils/sanitize';
 import './Header.css';
 
 export default function Header({ collapsed }) {
@@ -17,6 +21,11 @@ export default function Header({ collapsed }) {
   const searchInputRef = useRef(null);
   const profileRef = useRef(null);
   const debounceRef = useRef(null);
+  const resultsRef = useRef(null);
+  const menuRef = useRef(null);
+  const resultsOpen = showResults && (searchResults.length > 0 || (!!searchQuery.trim() && !searchLoading));
+  useExit(resultsRef, resultsOpen, 'menu');
+  useExit(menuRef, showProfile, 'menu');
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -105,59 +114,62 @@ export default function Header({ collapsed }) {
         <input
           ref={searchInputRef}
           className="search-input"
-          placeholder="Search resources… (⌘K)"
+          placeholder="Search resources"
+          aria-label="Search resources"
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
           onFocus={() => { if (searchQuery.trim() && searchResults.length > 0) setShowResults(true); }}
           onKeyDown={e => { if (e.key === 'Enter' && searchQuery.trim()) handleViewAllResults(); }}
         />
         {searchQuery && (
-          <button className="search-input-clear" onClick={clearSearch}>
+          <button className="search-input-clear" aria-label="Clear search" onClick={clearSearch}>
             <X size={14} />
           </button>
         )}
+        {!searchQuery && <kbd className="search-kbd">⌘K</kbd>}
         {searchLoading && <div className="spinner search-spinner" />}
 
         {/* Live search results dropdown */}
-        {showResults && searchResults.length > 0 && (
-          <div className="search-dropdown glass">
-            <div className="search-dropdown-header">
-              <span>{searchResults.length} result{searchResults.length !== 1 ? 's' : ''}</span>
-            </div>
-            {searchResults.slice(0, 6).map(r => (
-              <button
-                key={r._id}
-                className="search-result-item"
-                onClick={() => {
-                  if (r.Resource_Type?.toLowerCase() === 'link' || r.Resource_Type?.toLowerCase() === 'video') {
-                    window.open(r.Content, '_blank');
-                  } else if (r.Group_Posted_In?._id) {
-                    navigate(`/groups/${r.Group_Posted_In._id}`);
-                  }
-                  setShowResults(false);
-                }}
-              >
-                <div className="search-result-icon">{getTypeIcon(r.Resource_Type)}</div>
-                <div className="search-result-info">
-                  <span className="search-result-name">{r.Name || r.Original_title || 'Untitled'}</span>
-                  <span className="search-result-meta">
-                    {r.Category && <span className="badge" style={{ fontSize: '0.6rem', padding: '1px 5px' }}>{r.Category}</span>}
-                    {r.Group_Posted_In?.Group_Name && <span>{r.Group_Posted_In.Group_Name}</span>}
-                  </span>
+        {resultsOpen && (
+          <div className="search-dropdown glass" ref={resultsRef}>
+            {searchResults.length === 0 ? (
+              <div className="search-no-results">No results found</div>
+            ) : (
+              <>
+                <div className="search-dropdown-header">
+                  <span>{searchResults.length} result{searchResults.length !== 1 ? 's' : ''}</span>
                 </div>
-                {(r.Resource_Type?.toLowerCase() === 'link' || r.Resource_Type?.toLowerCase() === 'video') && (
-                  <ExternalLink size={12} className="search-result-ext" />
-                )}
-              </button>
-            ))}
-            <button className="search-view-all" onClick={handleViewAllResults}>
-              View all results <ArrowRight size={14} />
-            </button>
-          </div>
-        )}
-        {showResults && searchQuery.trim() && !searchLoading && searchResults.length === 0 && (
-          <div className="search-dropdown glass">
-            <div className="search-no-results">No results found</div>
+                {searchResults.slice(0, 6).map(r => (
+                  <button
+                    key={r._id}
+                    className="search-result-item"
+                    onClick={() => {
+                      if (r.Resource_Type?.toLowerCase() === 'link' || r.Resource_Type?.toLowerCase() === 'video') {
+                        openLink(r.Content);
+                      } else if (r.Group_Posted_In?._id) {
+                        navigate(`/groups/${r.Group_Posted_In._id}`);
+                      }
+                      setShowResults(false);
+                    }}
+                  >
+                    <div className="search-result-icon">{getTypeIcon(r.Resource_Type)}</div>
+                    <div className="search-result-info">
+                      <span className="search-result-name"><Highlight text={r.Name || r.Original_title || 'Untitled'} query={searchQuery} /></span>
+                      <span className="search-result-meta">
+                        {r.Category && <span>{r.Category}</span>}
+                        {r.Group_Posted_In?.Group_Name && <span>{r.Group_Posted_In.Group_Name}</span>}
+                      </span>
+                    </div>
+                    {(r.Resource_Type?.toLowerCase() === 'link' || r.Resource_Type?.toLowerCase() === 'video') && (
+                      <ExternalLink size={12} className="search-result-ext" />
+                    )}
+                  </button>
+                ))}
+                <button className="search-view-all" onClick={handleViewAllResults}>
+                  View all results <ArrowRight size={14} />
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -167,13 +179,15 @@ export default function Header({ collapsed }) {
           {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
 
+        <NotificationBell />
+
         <div className="profile-menu-wrapper" ref={profileRef}>
-          <button className="profile-btn" onClick={() => setShowProfile(!showProfile)}>
+          <button className="profile-btn" aria-label="Account menu" aria-expanded={showProfile} onClick={() => setShowProfile(!showProfile)}>
             <Avatar name={user?.Username} src={user?.Avatar_Url} size={32} />
           </button>
 
           {showProfile && (
-              <div className="profile-dropdown glass">
+              <div className="profile-dropdown glass" ref={menuRef}>
                 <div className="profile-dropdown-header">
                   <Avatar name={user?.Username} src={user?.Avatar_Url} size={40} />
                   <div>
@@ -187,7 +201,7 @@ export default function Header({ collapsed }) {
                 </button>
                 <div className="profile-dropdown-divider" />
                 <button className="profile-dropdown-item danger" onClick={handleLogout}>
-                  <LogOut size={16} /> Log Out
+                  <LogOut size={16} /> Log out
                 </button>
               </div>
           )}

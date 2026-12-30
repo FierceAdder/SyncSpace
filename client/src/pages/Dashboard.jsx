@@ -1,47 +1,21 @@
-import { useEffect, useState, useRef } from 'react';
-import { Users, Crown, FileText, ThumbsUp, TrendingUp } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { FileText, ChevronRight } from 'lucide-react';
 import api from '../api/api';
 import ResourceCard from '../components/ResourceCard';
 import StatsDetailModal from '../components/StatsDetailModal';
 import ArticleViewer from '../components/ArticleViewer';
-import { isBookmarked, toggleBookmark } from '../utils/bookmarks';
+import { countdown, daysUntil, today } from '../utils/dates';
+import '../components/ExamsTab.css';
 import { useToast } from '../context/ToastContext';
 import './Dashboard.css';
-
-function AnimatedCounter({ target, duration = 1200 }) {
-  const [count, setCount] = useState(0);
-  const ref = useRef(null);
-  const hasAnimated = useRef(false);
-
-  useEffect(() => {
-    if (hasAnimated.current) return;
-
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && !hasAnimated.current) {
-        hasAnimated.current = true;
-        const start = Date.now();
-        const tick = () => {
-          const elapsed = Date.now() - start;
-          const progress = Math.min(elapsed / duration, 1);
-          const eased = 1 - Math.pow(1 - progress, 3); // easeOutCubic
-          setCount(Math.round(eased * target));
-          if (progress < 1) requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      }
-    }, { threshold: 0.5 });
-
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [target, duration]);
-
-  return <span ref={ref}>{count}</span>;
-}
 
 export default function Dashboard() {
   const toast = useToast();
   const [resources, setResources] = useState([]);
   const [profile, setProfile] = useState(null);
+  const [exam, setExam] = useState(null);
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [statsModal, setStatsModal] = useState(null); // 'joined' | 'owned' | null
   const [viewingArticle, setViewingArticle] = useState(null);
@@ -61,6 +35,7 @@ export default function Dashboard() {
       setLoading(false);
     };
     fetchData();
+    api.getNextExam(today()).then(data => setExam(data.exam)).catch(err => console.error(err));
   }, []);
 
   const handleVote = async (resourceId, type) => {
@@ -87,83 +62,54 @@ export default function Dashboard() {
     return <div className="loading-center"><div className="spinner spinner-lg" /></div>;
   }
 
+  const groupCount = profile?.Groups_Part_Of || 0;
   const stats = [
-    {
-      icon: Users,
-      label: 'Groups Joined',
-      value: profile?.Groups_Part_Of || 0,
-      color: 'hsl(210, 100%, 55%)',
-      bg: 'hsla(210, 100%, 55%, 0.12)',
-      clickable: true,
-      onClick: () => setStatsModal('joined'),
-    },
-    {
-      icon: Crown,
-      label: 'Groups Owned',
-      value: profile?.Groups_Owned || 0,
-      color: 'hsl(38, 95%, 55%)',
-      bg: 'hsla(38, 95%, 55%, 0.12)',
-      clickable: true,
-      onClick: () => setStatsModal('owned'),
-    },
-    {
-      icon: FileText,
-      label: 'Resources Shared',
-      value: profile?.Resources_Count || 0,
-      color: 'hsl(280, 80%, 60%)',
-      bg: 'hsla(280, 80%, 60%, 0.12)',
-    },
-    {
-      icon: ThumbsUp,
-      label: 'Total Upvotes',
-      value: profile?.Total_Upvotes || 0,
-      color: 'hsl(142, 71%, 45%)',
-      bg: 'hsla(142, 71%, 45%, 0.12)',
-    },
+    { label: 'Groups joined', value: groupCount, onClick: () => setStatsModal('joined') },
+    { label: 'Groups owned', value: profile?.Groups_Owned || 0, onClick: () => setStatsModal('owned') },
+    { label: 'Resources shared', value: profile?.Resources_Count || 0 },
+    { label: 'Upvotes received', value: profile?.Total_Upvotes || 0 },
   ];
 
   return (
     <div className="dashboard">
       <div className="animate-fade-in-up">
         <h1 className="page-title">Dashboard</h1>
-        <p className="page-subtitle">Welcome back, {profile?.Username} 👋</p>
+        <p className="page-subtitle">
+          {groupCount === 0 ? 'Join or create a group to get started' : `The latest from your ${groupCount === 1 ? 'group' : `${groupCount} groups`}`}
+        </p>
       </div>
 
-      <div className="stats-grid animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
-        {stats.map((s, i) => (
-          <div
-            key={s.label}
-            className={`stat-card glass ${s.clickable ? 'stat-card-interactive' : ''}`}
-            style={{ animationDelay: `${i * 0.08}s` }}
-            onClick={s.onClick}
-            role={s.clickable ? 'button' : undefined}
-            tabIndex={s.clickable ? 0 : undefined}
-          >
-            <div className="stat-icon" style={{ background: s.bg, color: s.color }}>
-              <s.icon size={20} />
-            </div>
-            <div className="stat-info">
-              <span className="stat-value">
-                <AnimatedCounter target={s.value} />
+      {exam && (
+        <button className="next-exam glass" onClick={() => navigate(`/groups/${exam.group.id}?tab=exams`)}>
+          <b>{countdown(daysUntil(exam.Date))}</b>
+          <span>{exam.Title}<small>{exam.group.name}</small></span>
+          {exam.items.length > 0 && <small>You have done {exam.items.filter(i => i.doneByMe).length} of {exam.items.length}</small>}
+          <ChevronRight size={16} />
+        </button>
+      )}
+
+      <div className="stats-grid">
+        {stats.map((s, i) => {
+          const Tag = s.onClick ? 'button' : 'div';
+          return (
+            <Tag key={s.label} className="stat-card glass" onClick={s.onClick} style={{ animationDelay: `${0.05 + i * 0.04}s` }}>
+              <span className="stat-label">
+                {s.label}
+                {s.onClick && <ChevronRight size={16} />}
               </span>
-              <span className="stat-label">{s.label}</span>
-            </div>
-            {s.clickable && (
-              <div className="stat-card-hint">
-                <TrendingUp size={12} />
-              </div>
-            )}
-          </div>
-        ))}
+              <span className="stat-value">{s.value}</span>
+            </Tag>
+          );
+        })}
       </div>
 
       <div className="animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
-        <h2 className="section-title">Recent Resources</h2>
+        <h2 className="section-title">Recent resources</h2>
         {resources.length === 0 ? (
           <div className="empty-state glass">
             <FileText size={48} strokeWidth={1} />
             <h3>No recent resources</h3>
-            <p>Join a group and start sharing resources to see them here.</p>
+            <p>Join a group and start share something to see it here.</p>
           </div>
         ) : (
           <div className="resources-grid">
@@ -175,7 +121,7 @@ export default function Dashboard() {
                 showGroup
                 onViewArticle={(res) => setViewingArticle(res)}
                 onDownload={handleDownload}
-                style={{ animationDelay: `${i * 0.06}s` }}
+                style={{ animationDelay: `${Math.min(i, 8) * 0.05}s` }}
               />
             ))}
           </div>
@@ -195,8 +141,6 @@ export default function Dashboard() {
         isOpen={!!viewingArticle}
         onClose={() => setViewingArticle(null)}
         onVote={handleVote}
-        onBookmark={(id) => toggleBookmark(id)}
-        bookmarked={viewingArticle ? isBookmarked(viewingArticle._id) : false}
       />
     </div>
   );

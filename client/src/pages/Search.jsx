@@ -1,17 +1,17 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search as SearchIcon, X, SlidersHorizontal, ArrowUpDown, Clock, ThumbsUp, Sparkles } from 'lucide-react';
+import { Search as SearchIcon, X, SlidersHorizontal, ArrowUpDown, Clock, ThumbsUp, ListFilter } from 'lucide-react';
 import api from '../api/api';
 import ResourceCard from '../components/ResourceCard';
 import ArticleViewer from '../components/ArticleViewer';
-import { isBookmarked, toggleBookmark } from '../utils/bookmarks';
 import { useToast } from '../context/ToastContext';
+import useExit from '../hooks/useExit';
 import './Search.css';
 
 const SORT_OPTIONS = [
-  { value: 'relevance', label: 'Relevance', icon: Sparkles },
+  { value: 'relevance', label: 'Relevance', icon: ListFilter },
   { value: 'newest', label: 'Newest', icon: Clock },
-  { value: 'upvotes', label: 'Most Upvoted', icon: ThumbsUp },
+  { value: 'upvotes', label: 'Most upvoted', icon: ThumbsUp },
 ];
 
 function SkeletonCard() {
@@ -40,6 +40,8 @@ export default function SearchPage() {
   const toast = useToast();
   const inputRef = useRef(null);
   const sortRef = useRef(null);
+  const sortMenuRef = useRef(null);
+  useExit(sortMenuRef, showSortDropdown, 'menu');
 
   // Auto-search on mount if ?q= param exists
   useEffect(() => {
@@ -125,12 +127,13 @@ export default function SearchPage() {
           <input
             ref={inputRef}
             className="search-form-input"
-            placeholder="Search by name, category, content..."
+            placeholder="Name, category or content"
+            aria-label="Search resources"
             value={query}
             onChange={e => setQuery(e.target.value)}
           />
           {query && (
-            <button type="button" className="search-clear" onClick={clearSearch}>
+            <button type="button" className="search-clear" aria-label="Clear search" onClick={clearSearch}>
               <X size={16} />
             </button>
           )}
@@ -146,7 +149,7 @@ export default function SearchPage() {
             <span>{activeSortOption?.label}</span>
           </button>
           {showSortDropdown && (
-            <div className="search-sort-dropdown glass">
+            <div className="search-sort-dropdown glass" ref={sortMenuRef}>
               {SORT_OPTIONS.map(opt => (
                 <button
                   key={opt.value}
@@ -154,7 +157,7 @@ export default function SearchPage() {
                   onClick={() => handleSortChange(opt.value)}
                 >
                   <opt.icon size={14} />
-                  {opt.label}
+                  <span className="hl">{opt.label}</span>
                 </button>
               ))}
             </div>
@@ -172,11 +175,11 @@ export default function SearchPage() {
           <div className="empty-state glass">
             <SearchIcon size={48} strokeWidth={1} />
             <h3>No results found</h3>
-            <p>Try different keywords or check your group memberships.</p>
+            <p>Try different keywords or check that you're in the right group.</p>
           </div>
         ) : results.length > 0 ? (
           <>
-            <p className="results-count">{results.length} result{results.length !== 1 ? 's' : ''} for "{query}"</p>
+            <p className="results-count">{results.length} result{results.length !== 1 ? 's' : ''} for "{initialQuery}"</p>
             <div className="resources-grid">
               {results.map((r, i) => (
                 <ResourceCard
@@ -184,9 +187,10 @@ export default function SearchPage() {
                   resource={r}
                   onVote={handleVote}
                   showGroup
+                  query={initialQuery}
                   onViewArticle={(res) => setViewingArticle(res)}
                   onDownload={handleDownload}
-                  style={{ animationDelay: `${i * 0.06}s` }}
+                  style={{ animationDelay: `${Math.min(i, 8) * 0.05}s` }}
                 />
               ))}
             </div>
@@ -194,7 +198,7 @@ export default function SearchPage() {
         ) : (
           <div className="search-empty-hint">
             <SlidersHorizontal size={36} strokeWidth={1} />
-            <p>Search across all your groups.<br />Use the sort to find the most relevant results.</p>
+            <p>Type a name, category or phrase and press Enter</p>
           </div>
         )}
       </div>
@@ -205,8 +209,6 @@ export default function SearchPage() {
         isOpen={!!viewingArticle}
         onClose={() => setViewingArticle(null)}
         onVote={handleVote}
-        onBookmark={(id) => toggleBookmark(id)}
-        bookmarked={viewingArticle ? isBookmarked(viewingArticle._id) : false}
       />
     </div>
   );

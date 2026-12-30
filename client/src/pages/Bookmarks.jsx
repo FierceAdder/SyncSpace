@@ -2,33 +2,27 @@ import { useState, useEffect } from 'react';
 import { useToast } from '../context/ToastContext';
 import api from '../api/api';
 import ResourceCard from '../components/ResourceCard';
-import { getBookmarks } from '../utils/bookmarks';
+import ArticleViewer from '../components/ArticleViewer';
+import { useBookmarks } from '../context/BookmarksContext';
 import { Bookmark } from 'lucide-react';
 import './Dashboard.css';
 
 export default function Bookmarks() {
   const [resources, setResources] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [viewingArticle, setViewingArticle] = useState(null);
+  const { isBookmarked, ready } = useBookmarks();
   const toast = useToast();
+  const saved = resources.filter(r => isBookmarked(r._id)); // removing one takes it off the page at once
 
   useEffect(() => {
-    fetchBookmarkedResources();
-  }, []);
+    if (ready) fetchBookmarkedResources();
+  }, [ready]);
 
   const fetchBookmarkedResources = async () => {
     try {
-      const bookmarkIds = getBookmarks();
-      if (bookmarkIds.length === 0) {
-        setResources([]);
-        setLoading(false);
-        return;
-      }
-      // Fetch recents and filter by bookmarks (since we don't have a dedicated endpoint)
-      const data = await api.getRecentResources();
-      const allResources = data.resources || [];
-      const bookmarked = allResources.filter(r => bookmarkIds.includes(r._id));
-      setResources(bookmarked);
-    } catch (err) {
+      setResources((await api.getBookmarks()).resources);
+    } catch {
       toast.error('Failed to load bookmarks');
     }
     setLoading(false);
@@ -39,8 +33,16 @@ export default function Bookmarks() {
       if (type === 'up') await api.upvoteResource(resourceId);
       else await api.downvoteResource(resourceId);
       fetchBookmarkedResources();
-    } catch (err) {
+    } catch {
       toast.error('Vote failed');
+    }
+  };
+
+  const handleDownload = async (resourceId) => {
+    try {
+      window.open((await api.getPresignedDownloadUrl(resourceId)).downloadUrl, '_blank');
+    } catch {
+      toast.error('Download failed');
     }
   };
 
@@ -56,27 +58,36 @@ export default function Bookmarks() {
       <div className="dashboard-section animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
         {loading ? (
           <div className="loading-center"><div className="spinner spinner-lg" /></div>
-        ) : resources.length === 0 ? (
+        ) : saved.length === 0 ? (
           <div className="empty-state glass">
             <Bookmark size={48} strokeWidth={1} />
             <h3>No bookmarks yet</h3>
-            <p>Click the bookmark icon on any resource to save it here.</p>
+            <p>Tap the bookmark on any resource to keep it here.</p>
           </div>
         ) : (
           <div className="resources-grid">
-            {resources.map((r, i) => (
+            {saved.map((r, i) => (
               <ResourceCard
                 key={r._id}
                 resource={r}
                 onVote={handleVote}
                 canDelete={false}
                 showGroup={true}
-                style={{ animationDelay: `${i * 0.06}s` }}
+                onViewArticle={setViewingArticle}
+                onDownload={handleDownload}
+                style={{ animationDelay: `${Math.min(i, 8) * 0.05}s` }}
               />
             ))}
           </div>
         )}
       </div>
+
+      <ArticleViewer
+        resource={viewingArticle}
+        isOpen={!!viewingArticle}
+        onClose={() => setViewingArticle(null)}
+        onVote={handleVote}
+      />
     </div>
   );
 }

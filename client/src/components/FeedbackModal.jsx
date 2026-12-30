@@ -66,27 +66,27 @@ export default function FeedbackModal({ isOpen, onClose }) {
           <div className="feedback-success-icon">
             <Check size={32} />
           </div>
-          <h3>Thank you!</h3>
-          <p>Your {activeTab === 'feature_request' ? 'feature request' : 'bug report'} has been submitted.</p>
+          <h3>Sent</h3>
+          <p>Your {activeTab === 'feature_request' ? 'feature request' : 'bug report'} is with us.</p>
         </div>
       ) : (
         <>
           <div className="feedback-tabs">
             <button
               type="button"
-              className={`feedback-tab ${activeTab === 'feature_request' ? 'active feature' : ''}`}
+              className={`feedback-tab ${activeTab === 'feature_request' ? 'active' : ''}`}
               onClick={() => setActiveTab('feature_request')}
             >
               <Lightbulb size={16} />
-              Request Feature
+              Request a feature
             </button>
             <button
               type="button"
-              className={`feedback-tab ${activeTab === 'bug_report' ? 'active bug' : ''}`}
+              className={`feedback-tab ${activeTab === 'bug_report' ? 'active' : ''}`}
               onClick={() => setActiveTab('bug_report')}
             >
               <Bug size={16} />
-              Report Bug
+              Report a bug
             </button>
           </div>
 
@@ -105,7 +105,7 @@ export default function FeedbackModal({ isOpen, onClose }) {
               <label className="feedback-label">Description</label>
               <textarea
                 className="input-field"
-                placeholder={activeTab === 'feature_request' ? 'Describe the feature in detail...' : 'Steps to reproduce the issue...'}
+                placeholder={activeTab === 'feature_request' ? 'What it should do and why it would help' : 'What you did, and what happened instead'}
                 value={description}
                 onChange={e => setDescription(e.target.value)}
                 rows={4}

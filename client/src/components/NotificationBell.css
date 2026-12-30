@@ -1,0 +1,94 @@
+.bell { position: relative; }
+.bell-btn { position: relative; }
+
+.bell-count {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-mark);
+  color: var(--color-mark-ink);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 17px;
+  text-align: center;
+  animation: scaleIn 200ms var(--ease-out);
+}
+
+.bell-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 100;
+  width: 360px;
+  max-height: min(480px, calc(100dvh - 160px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-sm);
+  border-radius: var(--radius-lg);
+  transform-origin: calc(100% - 18px) top;
+  animation: scaleIn 180ms var(--ease-out);
+}
+
+.bell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 var(--space-sm);
+}
+.bell-head h2 { font-size: 0.9375rem; font-weight: 600; }
+.bell-head button {
+  padding: 6px 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+  transition: var(--transition-ui);
+}
+.bell-head button:hover { color: var(--color-text-primary); }
+
+.bell-empty {
+  padding: var(--space-sm) var(--space-sm) var(--space-md);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.bell-menu ul { list-style: none; }
+
+.bell-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px var(--space-sm);
+  border-radius: var(--radius-md);
+  text-align: left;
+  color: var(--color-text-secondary);
+  transition: var(--transition-ui);
+}
+.bell-item:hover { background: var(--color-bg-hover); }
+.bell-item.unread { color: var(--color-text-primary); }
+.bell-item > span { flex: 1; min-width: 0; }
+
+.bell-text {
+  display: block;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.bell-text b { font-weight: 600; }
+.bell-meta { font-size: 0.75rem; color: var(--color-text-tertiary); }
+
+@media (max-width: 480px) {
+  .bell-menu {
+    position: fixed;
+    top: calc(var(--header-height) + 4px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+}

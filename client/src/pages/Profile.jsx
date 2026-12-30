@@ -68,7 +68,7 @@ export default function Profile() {
     setNameLoading(true);
     try {
       await api.updateUsername(newUsername.trim());
-      toast.success('Username updated!');
+      toast.success('Username updated');
       setEditingName(false);
       refreshProfile();
       fetchProfile();
@@ -82,7 +82,7 @@ export default function Profile() {
     setAboutLoading(true);
     try {
       await api.updateProfile(aboutText.trim().slice(0, 250));
-      toast.success('Bio updated!');
+      toast.success('Bio updated');
       setEditingAbout(false);
       fetchProfile();
     } catch (err) {
@@ -96,7 +96,7 @@ export default function Profile() {
     setPasswordLoading(true);
     try {
       await api.updatePassword(oldPassword, newPassword);
-      toast.success('Password changed!');
+      toast.success('Password changed');
       setShowPasswordForm(false);
       setOldPassword('');
       setNewPassword('');
@@ -123,7 +123,7 @@ export default function Profile() {
       const data = await api.updateAvatar(file.name, file.type);
       // Upload directly to S3
       await api.uploadToS3(data.uploadUrl, file, file.type);
-      toast.success('Avatar updated!');
+      toast.success('Avatar updated');
       refreshProfile();
       fetchProfile();
     } catch (err) {
@@ -149,22 +149,23 @@ export default function Profile() {
         <p className="page-subtitle">Manage your account details</p>
       </div>
 
+      <div className="profile-grid">
       {/* Profile Card */}
       <div className="profile-card glass animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
         <div className="profile-card-top">
-          <div className="profile-avatar-wrapper" onClick={() => avatarInputRef.current?.click()}>
+          <button className="profile-avatar-wrapper" aria-label="Change photo" onClick={() => avatarInputRef.current?.click()}>
             <Avatar name={profile.Username} src={profile.Avatar_Url} size={72} />
             <div className="profile-avatar-overlay">
               {avatarLoading ? <div className="spinner" style={{ width: 18, height: 18 }} /> : <Camera size={18} />}
             </div>
-            <input
+          </button>
+          <input
               ref={avatarInputRef}
               type="file"
               accept="image/*"
               style={{ display: 'none' }}
               onChange={handleAvatarUpload}
-            />
-          </div>
+          />
           <div className="profile-card-info">
             {editingName ? (
               <div className="edit-name-row">
@@ -228,7 +229,7 @@ export default function Profile() {
                 className="input-field"
                 value={aboutText}
                 onChange={e => setAboutText(e.target.value.slice(0, 250))}
-                placeholder="Tell others about yourself..."
+                placeholder="What you study, what you like to share"
                 rows={3}
                 style={{ resize: 'vertical' }}
                 autoFocus
@@ -237,7 +238,7 @@ export default function Profile() {
             </div>
           ) : (
             <p className="profile-about-text">
-              {profile.About || <span style={{ opacity: 0.4, fontStyle: 'italic' }}>No bio yet. Click Edit to add one.</span>}
+              {profile.About || <span style={{ opacity: 0.8 }}>No bio yet</span>}
             </p>
           )}
         </div>
@@ -263,6 +264,7 @@ export default function Profile() {
         </div>
       </div>
 
+      <div className="profile-side">
       {/* Feedback Section */}
       <div className="profile-section glass animate-fade-in-up" style={{ animationDelay: '0.15s' }}>
         <div className="profile-section-header">
@@ -271,7 +273,7 @@ export default function Profile() {
             <p>Request features or report bugs</p>
           </div>
           <button className="btn-secondary" onClick={() => setShowFeedback(true)}>
-            Submit Feedback
+            Send feedback
           </button>
         </div>
         {myFeedback.length > 0 && (
@@ -309,13 +311,13 @@ export default function Profile() {
             <p>Manage your password</p>
           </div>
           <button className="btn-secondary" onClick={() => setShowPasswordForm(!showPasswordForm)}>
-            {showPasswordForm ? 'Cancel' : 'Change Password'}
+            {showPasswordForm ? 'Cancel' : 'Change password'}
           </button>
         </div>
         {showPasswordForm && (
           <form className="password-form" onSubmit={handleChangePassword}>
             <div>
-              <label className="feedback-label">Current Password</label>
+              <label className="feedback-label">Current password</label>
               <div className="password-input-wrapper">
                 <input
                   className="input-field"
@@ -330,7 +332,7 @@ export default function Profile() {
               </div>
             </div>
             <div>
-              <label className="feedback-label">New Password</label>
+              <label className="feedback-label">New password</label>
               <div className="password-input-wrapper">
                 <input
                   className="input-field"
@@ -345,10 +347,13 @@ export default function Profile() {
               </div>
             </div>
             <button className="btn-primary" disabled={passwordLoading} style={{ width: '100%' }}>
-              {passwordLoading ? <span className="spinner" /> : <><Lock size={16} /> Update Password</>}
+              {passwordLoading ? <span className="spinner" /> : <><Lock size={16} /> Update password</>}
             </button>
           </form>
         )}
+      </div>
+
+      </div>
       </div>
 
       <FeedbackModal isOpen={showFeedback} onClose={() => { setShowFeedback(false); fetchFeedback(); }} />

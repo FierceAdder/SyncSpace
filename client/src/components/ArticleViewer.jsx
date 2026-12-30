@@ -1,11 +1,18 @@
 import { useEffect, useRef } from 'react';
+import { useBookmarks } from '../context/BookmarksContext';
 import { X, ThumbsUp, ThumbsDown, Bookmark, Calendar, User } from 'lucide-react';
 import Avatar from './Avatar';
 import CommentThread from './CommentThread';
+import Count from './Count';
+import useExit from '../hooks/useExit';
+import { sanitizeArticle } from '../utils/sanitize';
 import './ArticleViewer.css';
 
-export default function ArticleViewer({ resource, isOpen, onClose, onVote, onBookmark, bookmarked }) {
+export default function ArticleViewer({ resource, isOpen, onClose, onVote }) {
+  const { isBookmarked, toggleBookmark } = useBookmarks();
+  const bookmarked = !!resource && isBookmarked(resource._id);
   const overlayRef = useRef(null);
+  useExit(overlayRef, isOpen && !!resource);
 
   useEffect(() => {
     if (isOpen) {
@@ -45,9 +52,9 @@ export default function ArticleViewer({ resource, isOpen, onClose, onVote, onBoo
           {/* Header */}
           <div className="article-viewer-header">
             {resource.Category && (
-              <span className="badge badge-cyan">{resource.Category}</span>
+              <span className="badge">{resource.Category}</span>
             )}
-            <h1 className="article-viewer-title">{resource.Name || 'Untitled Article'}</h1>
+            <h1 className="article-viewer-title">{resource.Name || 'Untitled article'}</h1>
             {resource.Description && (
               <p className="article-viewer-subtitle">{resource.Description}</p>
             )}
@@ -67,17 +74,18 @@ export default function ArticleViewer({ resource, isOpen, onClose, onVote, onBoo
 
               <div className="article-viewer-actions">
                 <button className="vote-btn-viewer" onClick={() => onVote?.(resource._id, 'up')} title="Upvote">
-                  <ThumbsUp size={16} /> <span>{upvoteCount}</span>
+                  <ThumbsUp size={16} /> <Count value={upvoteCount} />
                 </button>
                 <button className="vote-btn-viewer" onClick={() => onVote?.(resource._id, 'down')} title="Downvote">
-                  <ThumbsDown size={16} /> <span>{downvoteCount}</span>
+                  <ThumbsDown size={16} /> <Count value={downvoteCount} />
                 </button>
                 <button
                   className={`bookmark-btn-viewer ${bookmarked ? 'bookmarked' : ''}`}
-                  onClick={() => onBookmark?.(resource._id)}
+                  onClick={() => toggleBookmark(resource._id)}
+                  aria-pressed={bookmarked}
                   title="Bookmark"
                 >
-                  <Bookmark size={16} fill={bookmarked ? 'currentColor' : 'none'} />
+                  <Bookmark size={16} />
                 </button>
               </div>
             </div>
@@ -89,7 +97,7 @@ export default function ArticleViewer({ resource, isOpen, onClose, onVote, onBoo
           {/* Body */}
           <div
             className="article-viewer-body ql-editor"
-            dangerouslySetInnerHTML={{ __html: resource.Article_Body || '<p>No content.</p>' }}
+            dangerouslySetInnerHTML={{ __html: sanitizeArticle(resource.Article_Body) || '<p>No content</p>' }}
           />
 
           {/* Divider */}
@@ -97,7 +105,7 @@ export default function ArticleViewer({ resource, isOpen, onClose, onVote, onBoo
 
           {/* Comments */}
           <div className="article-viewer-comments">
-            <h3>💬 Discussion</h3>
+            <h3>Discussion</h3>
             <CommentThread resourceId={resource._id} />
           </div>
         </article>

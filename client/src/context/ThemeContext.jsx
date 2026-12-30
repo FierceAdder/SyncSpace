@@ -1,4 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
+import { flushSync } from 'react-dom';
+import { prefersReducedMotion } from '../utils/motion';
 
 const ThemeContext = createContext(null);
 
@@ -17,16 +19,21 @@ export function ThemeProvider({ children }) {
     localStorage.setItem('syncspace_theme', theme);
   }, [theme]);
 
-  // Add theme-ready class AFTER the first paint so body transitions
-  // are suppressed on initial load (eliminates FOUC completely)
-  useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      document.body.classList.add('theme-ready');
-    });
-    return () => cancelAnimationFrame(id);
-  }, []);
+  // The new theme opens as a circle from the toggle that was pressed
+  const toggleTheme = (e) => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    const root = document.documentElement;
+    const apply = () => {
+      root.setAttribute('data-theme', next);
+      flushSync(() => setTheme(next));
+    };
+    if (!document.startViewTransition || prefersReducedMotion()) return apply();
 
-  const toggleTheme = () => setTheme(t => t === 'dark' ? 'light' : 'dark');
+    const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
+    root.style.setProperty('--reveal-x', `${left + width / 2}px`);
+    root.style.setProperty('--reveal-y', `${top + height / 2}px`);
+    document.startViewTransition(apply);
+  };
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>

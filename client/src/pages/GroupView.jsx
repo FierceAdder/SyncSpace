@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
+import { useNotifications } from '../context/NotificationsContext';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
 import ResourceCard from '../components/ResourceCard';
@@ -10,10 +11,15 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import ArticleEditor from '../components/ArticleEditor';
 import ArticleViewer from '../components/ArticleViewer';
 import FileUploadZone from '../components/FileUploadZone';
+import JoinCode from '../components/JoinCode';
+import RequestSlots, { AskModal } from '../components/RequestSlots';
+import ShelfFilters from '../components/ShelfFilters';
+import { arrangeShelf, EVERYTHING } from '../utils/shelf';
 import CommentThread from '../components/CommentThread';
-import { Copy, RefreshCw, Trash2, LogOut, Plus, Link, Play, FileText, Check, Pencil, Save, X, PenLine, FileIcon, MessageCircle } from 'lucide-react';
+import { Copy, Crown, Users, RefreshCw, Trash2, LogOut, Plus, Link, Play, FileText, Check, Pencil, Save, X, PenLine, FileIcon, MessageCircle, Eye, EyeOff } from 'lucide-react';
+import ExamsTab from '../components/ExamsTab';
+import { openLink } from '../utils/sanitize';
 import { copyToClipboard } from '../utils/helpers';
-import { isBookmarked, toggleBookmark } from '../utils/bookmarks';
 import './GroupView.css';
 
 export default function GroupView() {
@@ -31,14 +37,27 @@ export default function GroupView() {
   const [group, setGroup] = useState(null);
   const [resources, setResources] = useState([]);
   const [members, setMembers] = useState([]);
-  const [activeTab, setActiveTab] = useState('resources');
+  // The open tab and chat live in the address, so notifications can link to them
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') || 'resources';
+  const setActiveTab = (tab) => setSearchParams(tab === 'resources' ? {} : { tab }, { replace: true });
   const [loading, setLoading] = useState(true);
+  const [requests, setRequests] = useState([]);
+  const [asking, setAsking] = useState(false);
+  const [filling, setFilling] = useState(null); // the request being answered
+  const [settledId, setSettledId] = useState(null); // the resource that just filled one
+  const [filters, setFilters] = useState(EVERYTHING);
   const [showAddResource, setShowAddResource] = useState(false);
+  const [editing, setEditing] = useState(null); // the resource being edited
+  const [saving, setSaving] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [showRegenConfirm, setShowRegenConfirm] = useState(false);
   const [memberToRemove, setMemberToRemove] = useState(null);
   const [codeCopied, setCodeCopied] = useState(false);
+  // Holds the code itself, so another group or a new code starts hidden
+  const [shownCode, setShownCode] = useState(null);
+  const codeShown = !!group && shownCode === group.Join_Code;
 
   // Inline group info editing
   const [isEditingInfo, setIsEditingInfo] = useState(false);
@@ -62,12 +81,21 @@ export default function GroupView() {
   // Article viewer
   const [viewingArticle, setViewingArticle] = useState(null);
 
-  // Chat modal
-  const [chatResource, setChatResource] = useState(null);
+  const chatResource = resources.find(r => r._id === searchParams.get('chat'));
+
+  // Seeing the group counts as reading its news, and brings new resources onto the shelf
+  const { newInGroup, markRead } = useNotifications();
+  const news = newInGroup(groupId);
+  useEffect(() => {
+    if (!news) return;
+    fetchResources();
+    markRead({ group: groupId });
+  }, [news, groupId, markRead]);
 
   // Gate fetches on auth being fully resolved — prevents "token required" on direct URL load
   useEffect(() => {
     if (authLoading) return;
+    setFilters(EVERYTHING);
     fetchGroup();
     fetchResources();
   }, [groupId, authLoading]);
@@ -91,11 +119,40 @@ export default function GroupView() {
 
   const fetchResources = async () => {
     try {
-      const data = await api.getGroupResources(groupId);
-      setResources(data.resources || []);
+      const [shelf, open] = await Promise.all([api.getGroupResources(groupId), api.getRequests(groupId)]);
+      setResources(shelf.resources || []);
+      setRequests(open.requests);
     } catch (err) {
       console.error(err);
     }
+  };
+
+  const handleAsk = async (text) => {
+    try {
+      await api.createRequest(groupId, text);
+      setAsking(false);
+      toast.success('Your group has been asked');
+      fetchResources();
+      return true;
+    } catch (err) {
+      toast.error(err.message || 'Could not post your request');
+      return false;
+    }
+  };
+
+  const handleRemoveRequest = async (r) => {
+    try {
+      await api.deleteRequest(r._id);
+      setRequests(prev => prev.filter(x => x._id !== r._id));
+    } catch (err) {
+      toast.error(err.message || 'Could not remove the request');
+    }
+  };
+
+  const startFilling = (r) => {
+    setResName(r.Text);
+    setFilling(r);
+    setShowAddResource(true);
   };
 
   const fetchMembers = async () => {
@@ -114,7 +171,7 @@ export default function GroupView() {
   const handleCopyCode = async () => {
     await copyToClipboard(group.Join_Code);
     setCodeCopied(true);
-    toast.success('Join code copied!');
+    toast.success('Join code copied');
     setTimeout(() => setCodeCopied(false), 2000);
   };
 
@@ -122,7 +179,7 @@ export default function GroupView() {
     try {
       const data = await api.regenerateCode(groupId);
       setGroup(prev => ({ ...prev, Join_Code: data.Join_Code }));
-      toast.success('Join code regenerated!');
+      toast.success('New join code ready');
     } catch (err) {
       toast.error(err.message);
     }
@@ -201,7 +258,7 @@ export default function GroupView() {
         Group_Name: data.group.Group_Name,
         Description: data.group.Description,
       }));
-      toast.success('Group updated!');
+      toast.success('Group updated');
       setIsEditingInfo(false);
     } catch (err) {
       toast.error(err.message);
@@ -218,6 +275,18 @@ export default function GroupView() {
     }
   };
 
+  const openResource = (id) => {
+    const r = resources.find(x => x._id === id);
+    const type = r?.Resource_Type?.toLowerCase();
+    if (type === 'article') return setViewingArticle(r);
+    if (type === 'file') return handleDownload(id);
+    if ((type === 'link' || type === 'video') && r.Content) return openLink(r.Content);
+    // A note is read on its card
+    setFilters(EVERYTHING);
+    setActiveTab('resources');
+    setTimeout(() => document.getElementById(`resource-${id}`)?.scrollIntoView({ block: 'center' }), 50);
+  };
+
   const resetResourceForm = () => {
     setResName('');
     setResContent('');
@@ -226,6 +295,43 @@ export default function GroupView() {
     setArticleBody('');
     setFileData(null);
     setResType('link');
+  };
+
+  const startEditing = (r) => {
+    setResType(r.Resource_Type?.toLowerCase());
+    setResName(r.Name || '');
+    setResContent(r.Content || '');
+    setResDescription(r.Description || '');
+    setResCategory(r.Category || '');
+    setArticleBody(r.Article_Body || '');
+    setEditing(r);
+  };
+
+  const closeResourceForm = () => {
+    setShowAddResource(false);
+    // An unfinished new resource is kept for next time; an edit is not
+    if (editing || filling) {
+      setEditing(null);
+      setFilling(null);
+      resetResourceForm();
+    }
+  };
+
+  // Stays open until saved, so a failed save loses nothing
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await api.updateResource(editing._id, {
+        Name: resName, Description: resDescription, Category: resCategory, Content: resContent, Article_Body: articleBody,
+      });
+      toast.success('Changes saved');
+      closeResourceForm();
+      fetchResources();
+    } catch (err) {
+      toast.error(err.message || 'Could not save your changes');
+    }
+    setSaving(false);
   };
 
   const handleAddResource = async (e) => {
@@ -253,13 +359,17 @@ export default function GroupView() {
     }
 
     // Fix #8: close modal immediately — don't make the user wait
+    if (filling) body.requestId = filling._id;
     setShowAddResource(false);
+    setFilling(null);
     resetResourceForm();
     toast.info('Adding resource…');
 
     try {
-      await api.addResource(body);
-      toast.success('Resource added!');
+      const added = await api.addResource(body);
+      if (added.filled) setSettledId(added.id);
+      toast.success(added.filled ? 'Request filled'
+        : body.requestId ? 'Someone answered first. Yours is on the shelf too' : 'Resource added');
       fetchResources();
     } catch (err) {
       toast.error(err.message || 'Failed to add resource');
@@ -272,7 +382,12 @@ export default function GroupView() {
 
   if (!group) return null;
 
-  const tabs = ['resources', 'members', ...(group.isOwner ? ['settings'] : [])];
+  const canFilter = resources.length >= 5;
+  const shelf = canFilter ? arrangeShelf(resources, filters) : resources;
+
+  const filtered = canFilter && (filters.type || filters.category);
+
+  const tabs = ['resources', 'exams', 'members', ...(group.isOwner ? ['settings'] : [])];
 
   return (
     <div className="group-view">
@@ -285,19 +400,24 @@ export default function GroupView() {
           )}
           <div className="group-meta-row">
             <span className="group-meta-item">
-              👥 {group.memberCount} {group.memberCount === 1 ? 'member' : 'members'}
+              <Users size={16} /> {group.memberCount} {group.memberCount === 1 ? 'member' : 'members'}
             </span>
             <span className="group-meta-item">
-              {group.isOwner ? '👑 You own this group' : `Owner: ${group.Owner?.UserName}`}
+              <Crown size={16} /> {group.isOwner ? 'You own this group' : `Owned by ${group.Owner?.UserName}`}
             </span>
           </div>
         </div>
         <div className="group-header-actions">
-          <button className="join-code-btn glass" onClick={handleCopyCode}>
-            <span className="join-code-label">JOIN CODE</span>
-            <span className="join-code-value">{group.Join_Code}</span>
-            {codeCopied ? <Check size={14} className="copy-check" /> : <Copy size={14} />}
-          </button>
+          <div className="join-code glass">
+            <span className="join-code-label">Join code</span>
+            <JoinCode code={group.Join_Code} shown={codeShown} />
+            <button className="join-code-btn" onClick={() => setShownCode(codeShown ? null : group.Join_Code)} aria-label={codeShown ? 'Hide join code' : 'Show join code'} title={codeShown ? 'Hide' : 'Show'}>
+              {codeShown ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+            <button className="join-code-btn" onClick={handleCopyCode} aria-label="Copy join code" title="Copy">
+              <span className={`copy-icon ${codeCopied ? 'copied' : ''}`}><Copy size={16} /><Check size={16} /></span>
+            </button>
+          </div>
           {!group.isOwner && (
             <button className="btn-secondary btn-leave-group" onClick={() => setShowLeaveConfirm(true)}>
               <LogOut size={16} /> Leave
@@ -312,44 +432,72 @@ export default function GroupView() {
           <button
             key={tab}
             className={`group-tab ${activeTab === tab ? 'active' : ''}`}
+            aria-pressed={activeTab === tab}
             onClick={() => setActiveTab(tab)}
           >
-            {tab.charAt(0).toUpperCase() + tab.slice(1)}
+            <span className="hl">{tab.charAt(0).toUpperCase() + tab.slice(1)}</span>
           </button>
         ))}
       </div>
 
       {/* Tab Content */}
-      <div className="group-tab-content animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
+      <div key={activeTab} className="group-tab-content animate-fade-in-up">
         {activeTab === 'resources' && (
           <>
-            {resources.length === 0 ? (
+            {resources.length === 0 && requests.length === 0 ? (
               <div className="empty-state glass">
                 <FileText size={48} strokeWidth={1} />
                 <h3>No resources yet</h3>
-                <p>Be the first to share a resource in this group!</p>
+                <p>Share the first link, video, note or file with this group.</p>
                 <button className="btn-primary" onClick={() => setShowAddResource(true)}>
-                  <Plus size={16} /> Add Resource
+                  <Plus size={16} /> Add resource
                 </button>
+                <button className="btn-secondary" onClick={() => setAsking(true)}>Ask for something</button>
               </div>
             ) : (
+              <>
+              <div className="shelf-tools">
+                {canFilter && <ShelfFilters resources={resources} value={filters} onChange={setFilters} />}
+                <button className="btn-secondary" onClick={() => setAsking(true)}>Ask for something</button>
+              </div>
+              {filtered && shelf.length === 0 && (
+                <div className="empty-state glass">
+                  <h3>Nothing matches</h3>
+                  <button className="btn-secondary" onClick={() => setFilters(EVERYTHING)}>Clear filters</button>
+                </div>
+              )}
               <div className="resources-grid">
-                {resources.map((r, i) => (
+                {!filtered && (
+                  <RequestSlots
+                    requests={requests}
+                    canRemove={r => group.isOwner || (!!user?._id && r.Asked_By?._id === user._id)}
+                    onFill={startFilling}
+                    onRemove={handleRemoveRequest}
+                  />
+                )}
+                {shelf.map((r, i) => (
                   <ResourceCard
                     key={r._id}
                     resource={r}
                     onVote={handleVote}
                     onDelete={handleDeleteResource}
                     canDelete={!!(user?._id && user._id === r.Posted_By?._id?.toString() || group?.isOwner)}
+                    settling={r._id === settledId}
+                    onEdit={user?._id && user._id === r.Posted_By?._id ? startEditing : undefined}
                     onViewArticle={(res) => setViewingArticle(res)}
-                    onViewChat={(res) => setChatResource(res)}
+                    onViewChat={(res) => setSearchParams({ chat: res._id })}
                     onDownload={handleDownload}
-                    style={{ animationDelay: `${i * 0.06}s` }}
+                    style={{ animationDelay: `${Math.min(i, 8) * 0.05}s` }}
                   />
                 ))}
               </div>
+              </>
             )}
           </>
+        )}
+
+        {activeTab === 'exams' && (
+          <ExamsTab key={groupId} groupId={groupId} isOwner={group.isOwner} resources={resources} onOpen={openResource} />
         )}
 
         {activeTab === 'members' && (
@@ -360,7 +508,7 @@ export default function GroupView() {
                 member={m}
                 isGroupOwner={group.isOwner}
                 onRemove={() => setMemberToRemove(m)}
-                style={{ animation: `fadeInUp 0.4s ease both`, animationDelay: `${i * 0.06}s` }}
+                style={{ animationDelay: `${Math.min(i, 8) * 0.05}s` }}
               />
             ))}
           </div>
@@ -371,7 +519,7 @@ export default function GroupView() {
             {/* Group Info card */}
             <div className="settings-card glass">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-sm)' }}>
-                <h3>Group Info</h3>
+                <h3>Group info</h3>
                 {!isEditingInfo ? (
                   <button
                     className="btn-ghost"
@@ -405,13 +553,13 @@ export default function GroupView() {
                 <>
                   <p style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--color-text-primary)', marginBottom: 4 }}>{group.Group_Name}</p>
                   <p style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)' }}>
-                    {group.Description || <span style={{ opacity: 0.5, fontStyle: 'italic' }}>No description set.</span>}
+                    {group.Description || <span style={{ opacity: 0.5 }}>No description yet</span>}
                   </p>
                 </>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginTop: 'var(--space-sm)' }}>
                   <div>
-                    <label style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 6 }}>Group Name</label>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 6 }}>Group name</label>
                     <input
                       className="input-field"
                       value={editName}
@@ -438,36 +586,37 @@ export default function GroupView() {
 
             {/* Join Code card */}
             <div className="settings-card glass">
-              <h3>Join Code</h3>
+              <h3>Join code</h3>
               <p>Share this code with others to let them join your group.</p>
               <div style={{ display: 'flex', gap: 'var(--space-sm)', marginTop: 'var(--space-md)' }}>
                 <button className="btn-secondary" onClick={() => setShowRegenConfirm(true)}>
-                  <RefreshCw size={16} /> Regenerate Code
+                  <RefreshCw size={16} /> Regenerate code
                 </button>
               </div>
             </div>
 
-            {/* Danger Zone */}
-            <div className="settings-card glass" style={{ borderColor: 'hsla(0, 85%, 60%, 0.2)' }}>
-              <h3 style={{ color: 'var(--color-error)' }}>Danger Zone</h3>
+            {/* Delete this group */}
+            <div className="settings-card glass" style={{ borderColor: 'var(--color-error-subtle)' }}>
+              <h3 style={{ color: 'var(--color-error)' }}>Delete this group</h3>
               <p>Deleting this group will permanently remove all resources and members.</p>
               <button className="btn-danger" onClick={() => setShowDeleteConfirm(true)} style={{ marginTop: 'var(--space-md)' }}>
-                <Trash2 size={16} /> Delete Group
+                <Trash2 size={16} /> Delete group
               </button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Floating Add Resource Button */}
-      <button className="fab" onClick={() => setShowAddResource(true)} title="Add Resource">
+      {/* Floating Add resource Button */}
+      <button className="fab" onClick={() => setShowAddResource(true)} title="Add resource">
         <Plus size={24} />
       </button>
 
-      {/* Add Resource Modal */}
-      <Modal isOpen={showAddResource} onClose={() => setShowAddResource(false)} title="Add a Resource" size={resType === 'article' ? 'lg' : 'md'}>
-        <form onSubmit={handleAddResource} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)' }}>
-          <div>
+      {/* Add resource Modal */}
+      <Modal isOpen={showAddResource || !!editing} onClose={closeResourceForm} title={editing ? 'Edit resource' : filling ? 'I have this' : 'Add a resource'} size={resType === 'article' ? 'lg' : 'md'}>
+        <form onSubmit={editing ? handleSaveEdit : handleAddResource} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)' }}>
+          {filling && <p className="fill-note">{filling.Asked_By?.UserName || 'Someone'} is looking for <b>{filling.Text}</b></p>}
+          {!editing && <div>
             <label style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '8px', display: 'block' }}>Type</label>
             <div className="type-selector">
               {[
@@ -488,7 +637,7 @@ export default function GroupView() {
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
           <div>
             <label style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '6px', display: 'block' }}>Name</label>
             <input className="input-field" placeholder="Resource name" value={resName} onChange={e => setResName(e.target.value)} required />
@@ -510,14 +659,14 @@ export default function GroupView() {
           {resType === 'article' ? (
             <div>
               <label style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '6px', display: 'block' }}>
-                Article Content
+                Article
               </label>
               <ArticleEditor value={articleBody} onChange={setArticleBody} />
             </div>
-          ) : resType === 'file' ? (
+          ) : resType === 'file' ? !editing && (
             <div>
               <label style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '6px', display: 'block' }}>
-                Upload File
+                File
               </label>
               <FileUploadZone
                 groupId={groupId}
@@ -533,19 +682,21 @@ export default function GroupView() {
           ) : (
             <div>
               <label style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '6px', display: 'block' }}>URL</label>
-              <input className="input-field" placeholder="https://..." value={resContent} onChange={e => setResContent(e.target.value)} required />
+              <input className="input-field" placeholder="https://" value={resContent} onChange={e => setResContent(e.target.value)} required />
             </div>
           )}
 
           <div>
             <label style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '6px', display: 'block' }}>Category</label>
-            <input className="input-field" placeholder="e.g., Lecture Notes, Tutorials" value={resCategory} onChange={e => setResCategory(e.target.value)} />
+            <input className="input-field" placeholder="Lecture notes, tutorials" value={resCategory} onChange={e => setResCategory(e.target.value)} />
           </div>
-          <button className="btn-primary" style={{ width: '100%' }}>
-            <Plus size={16} /> Add Resource
+          <button className="btn-primary" style={{ width: '100%' }} disabled={saving}>
+            {editing ? <><Save size={16} /> Save changes</> : <><Plus size={16} /> Add resource</>}
           </button>
         </form>
       </Modal>
+
+      <AskModal isOpen={asking} onClose={() => setAsking(false)} onAsk={handleAsk} />
 
       {/* Article Viewer */}
       <ArticleViewer
@@ -553,13 +704,11 @@ export default function GroupView() {
         isOpen={!!viewingArticle}
         onClose={() => setViewingArticle(null)}
         onVote={handleVote}
-        onBookmark={(id) => toggleBookmark(id)}
-        bookmarked={viewingArticle ? isBookmarked(viewingArticle._id) : false}
       />
 
       {/* Chat Modal */}
-      <Modal isOpen={!!chatResource} onClose={() => setChatResource(null)} title={`💬 ${chatResource?.Name || 'Chat'}`} size="md">
-        {chatResource && <CommentThread resourceId={chatResource._id} />}
+      <Modal isOpen={!!chatResource} onClose={() => setSearchParams({}, { replace: true })} title={chatResource?.Name || 'Chat'} size="md">
+        {chatResource && <CommentThread key={chatResource._id} resourceId={chatResource._id} />}
       </Modal>
 
       {/* Confirm Dialogs */}
@@ -567,25 +716,25 @@ export default function GroupView() {
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDeleteGroup}
-        title="Delete Group"
+        title="Delete group"
         message="This will permanently delete the group and all its resources. This action cannot be undone."
-        confirmText="Delete Group"
+        confirmText="Delete group"
         danger
       />
       <ConfirmDialog
         isOpen={showLeaveConfirm}
         onClose={() => setShowLeaveConfirm(false)}
         onConfirm={handleLeaveGroup}
-        title="Leave Group"
+        title="Leave group"
         message="You'll lose access to all resources in this group. You can rejoin using the join code."
-        confirmText="Leave Group"
+        confirmText="Leave group"
         danger
       />
       <ConfirmDialog
         isOpen={showRegenConfirm}
         onClose={() => setShowRegenConfirm(false)}
         onConfirm={handleRegenerateCode}
-        title="Regenerate Join Code"
+        title="Regenerate join code"
         message="This will invalidate the current join code. Anyone who has the old code will no longer be able to use it to join."
         confirmText="Regenerate"
         danger
@@ -594,7 +743,7 @@ export default function GroupView() {
         isOpen={!!memberToRemove}
         onClose={() => setMemberToRemove(null)}
         onConfirm={() => handleRemoveMember(memberToRemove?._id)}
-        title="Remove Member"
+        title="Remove member"
         message={`Are you sure you want to remove ${memberToRemove?.UserName} from the group?`}
         confirmText="Remove"
         danger

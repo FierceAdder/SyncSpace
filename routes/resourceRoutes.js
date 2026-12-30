@@ -1,9 +1,15 @@
 const express=require("express");
 const verifyToken=require("../middleware/auth");
+const { isMember, requireResourceMember } = require('../middleware/membership');
+const { deleteResourceData } = require('../utils/cleanup');
+const linkPreview = require('../utils/linkPreview');
+const notify = require('../utils/notify');
+const { isValidObjectId } = require('mongoose');
+const Notification = require('../models/Notification');
+const Request = require('../models/Request');
 const Resource=require("../models/Resources");
 const User = require("../models/User");
 const Group = require("../models/Group");
-const ogs = require('open-graph-scraper');
 const { generatePresignedUploadUrl, generatePresignedDownloadUrl } = require('../utils/s3');
 
 const router=express.Router();
@@ -13,8 +19,11 @@ router.post('/add',verifyToken,async (req,res)=>{
         const details=req.body;
         const userId=req.user.id;
         const groupToPost=details.groupToPost;
-        const isMember=(await User.exists({_id : userId,Groups_Part_Of : groupToPost}));
-        if(isMember){
+        if(await isMember(userId, groupToPost)){
+            // The key decides which file members can download, so it must be this group's
+            if(details.Resource_Type?.toLowerCase() === 'file' && !String(details.File_Key).startsWith(`resources/${groupToPost}/`)){
+                return res.status(400).json({ message : "Upload the file first." });
+            }
             const newResource=new Resource({
                 Group_Posted_In : groupToPost,
                 Resource_Type : details.Resource_Type,
@@ -38,51 +47,26 @@ router.post('/add',verifyToken,async (req,res)=>{
             }
 
             if(details.Resource_Type.toLowerCase()==="link" || details.Resource_Type.toLowerCase()==="video"){
-                // Helper: extract YouTube video ID from various URL formats
-                const getYouTubeId = (url) => {
-                    try {
-                        const u = new URL(url);
-                        if (u.hostname === 'youtu.be') return u.pathname.slice(1).split('?')[0];
-                        if (u.hostname.includes('youtube.com')) return u.searchParams.get('v');
-                    } catch { /* ignore */ }
-                    return null;
-                };
-
-                const ytId = getYouTubeId(details.Content);
-                if (ytId) {
-                    // Use YouTube's direct thumbnail CDN — no scraping needed
-                    newResource.Thumbnail_url = `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
-                    // Also try to fetch the OG title for YouTube
-                    try {
-                        const ogData = await ogs({ url: details.Content });
-                        if (ogData?.result?.ogTitle) newResource.Original_title = ogData.result.ogTitle;
-                    } catch { /* title is optional */ }
-                } else {
-                    // Non-YouTube: use OGS for full metadata
-                    try{
-                        const ogData = await ogs({ url: details.Content });
-                        if (ogData && ogData.result) {
-                            newResource.Thumbnail_url = ogData.result.ogImage ? ogData.result.ogImage[0].url : '';
-                            newResource.Original_title = ogData.result.ogTitle || '';
-                        }
-                    }catch(err){
-                        console.log("OG Scraping Error : ",err);
-                    }
-                    // Fallback to favicon if OGS gave nothing
-                    if(!newResource.Thumbnail_url){
-                        try{
-                            const urlObj = new URL(details.Content);
-                            newResource.Thumbnail_url = `https://www.google.com/s2/favicons?domain=${urlObj.hostname}&sz=128`;
-                        }catch(err){
-                            console.log("Favicon Fetch Error : ",err);
-                        }
-                    }
-                }
+                Object.assign(newResource, await linkPreview(details.Content));
             }
 
             await newResource.save();
+            const io = req.app.get('io');
+            const about = { actor: userId, group: newResource.Group_Posted_In, resource: newResource._id };
+            // Only an open request matches, so when two people answer at once the first one fills it
+            const request = isValidObjectId(details.requestId) && await Request.findOneAndUpdate(
+                { _id: String(details.requestId), Group_Id: newResource.Group_Posted_In, Filled_By_Resource: null },
+                { Filled_By_Resource: newResource._id }
+            );
+            if(request){
+                await Notification.deleteMany({ Group: request.Group_Id, Request: request._id, Type: 'request' });
+                await notify(io, { ...about, type: 'filled', users: [request.Asked_By], request: request._id });
+            }
+            await notify(io, { ...about, type: 'resource', except: request?.Asked_By });
             res.status(201).json({
-                "message" : "Resource added successfully"
+                "message" : "Resource added successfully",
+                "id" : newResource._id,
+                "filled" : !!request
             })
         }else{
             res.status(403).json({
@@ -106,6 +90,10 @@ router.post('/presign-upload', verifyToken, async (req, res) => {
             return res.status(400).json({ message: "fileName and contentType are required." });
         }
 
+        if (!(await isMember(req.user.id, groupId))) {
+            return res.status(403).json({ message: "You are not a member of this group." });
+        }
+
         const key = `resources/${groupId}/${Date.now()}-${fileName}`;
         const uploadUrl = await generatePresignedUploadUrl(key, contentType);
 
@@ -121,10 +109,10 @@ router.post('/presign-upload', verifyToken, async (req, res) => {
 });
 
 // Generate presigned download URL for a file resource
-router.get('/:resourceId/presign-download', verifyToken, async (req, res) => {
+router.get('/:resourceId/presign-download', verifyToken, requireResourceMember, async (req, res) => {
     try {
-        const resource = await Resource.findById(req.params.resourceId);
-        if (!resource || !resource.File_Key) {
+        const resource = req.resource;
+        if (!resource.File_Key) {
             return res.status(404).json({ message: "File not found." });
         }
 
@@ -247,8 +235,7 @@ router.get("/:groupId",verifyToken,async (req,res)=>{
     try{
         const groupId=req.params.groupId;
         const userId=req.user.id;
-        const isMember=(await User.exists({_id : userId,Groups_Part_Of : groupId}));
-        if(isMember){
+        if(await isMember(userId, groupId)){
             // Exclude file resources that never completed their S3 upload (no File_Key)
             const resources = await Resource.find({
                 Group_Posted_In: groupId,
@@ -272,16 +259,11 @@ router.get("/:groupId",verifyToken,async (req,res)=>{
     }
 });
 
-router.put("/:resourceId/upvote", verifyToken, async (req, res) => {
+router.put("/:resourceId/upvote", verifyToken, requireResourceMember, async (req, res) => {
     try {
         const userId = req.user.id;
-        const resourceId = req.params.resourceId;
-        const resource = await Resource.findById(resourceId);
-        
-        if (!resource) {
-            return res.status(404).json({ message: "Resource Not Found." }); 
-        }
-        
+        const resource = req.resource;
+
         if (resource.Upvotes.some(id => id.toString() === userId)) {
             resource.Upvotes.pull(userId);
             await resource.save();
@@ -300,16 +282,11 @@ router.put("/:resourceId/upvote", verifyToken, async (req, res) => {
     }
 });
 
-router.put("/:resourceId/downvote", verifyToken, async (req, res) => {
+router.put("/:resourceId/downvote", verifyToken, requireResourceMember, async (req, res) => {
     try {
         const userId = req.user.id;
-        const resourceId = req.params.resourceId;
-        const resource = await Resource.findById(resourceId);
-        
-        if (!resource) {
-            return res.status(404).json({ message: "Resource Not Found." }); 
-        }
-        
+        const resource = req.resource;
+
         if (resource.Downvotes.some(id => id.toString() === userId)) {
             resource.Downvotes.pull(userId);
             await resource.save();
@@ -328,6 +305,31 @@ router.put("/:resourceId/downvote", verifyToken, async (req, res) => {
     }
 });
 
+// Only the person who posted it can edit it, and only these fields
+router.put("/:resourceId", verifyToken, requireResourceMember, async (req, res) => {
+    const resource = req.resource;
+    if (String(resource.Posted_By) !== req.user.id) {
+        return res.status(403).json({ message: "Only the person who posted this can edit it." });
+    }
+    const type = resource.Resource_Type?.toLowerCase();
+    const body = { article: ['Article_Body'], file: [] }[type] || ['Content'];
+    const changes = {};
+    for (const field of ['Name', 'Description', 'Category', ...body]) {
+        const value = req.body?.[field];
+        if (value === undefined) continue;
+        if (typeof value !== 'string') return res.status(400).json({ message: "Invalid request." });
+        changes[field] = value.trim();
+    }
+    if (changes.Name === '' || changes.Content === '') return res.status(400).json({ message: "Name and content cannot be empty." });
+    if (changes.Description?.length > 100) return res.status(400).json({ message: "Keep the description under 100 characters." });
+
+    if (['link', 'video'].includes(type) && changes.Content && changes.Content !== resource.Content) {
+        Object.assign(changes, await linkPreview(changes.Content));
+    }
+    await resource.set(changes).save();
+    res.json({ message: "Resource updated." });
+});
+
 router.delete("/:resourceId",verifyToken,async (req,res)=>{
     try{
         const userId=req.user.id;
@@ -339,7 +341,7 @@ router.delete("/:resourceId",verifyToken,async (req,res)=>{
         const resourceOwner = resource.Posted_By.toString();
         const group = (await Group.findById(resource.Group_Posted_In));
         if(userId===resourceOwner || (group && userId===group.Group_Owner_Id.toString())){
-            await resource.deleteOne()
+            await deleteResourceData([resource._id]);
             res.status(200).json({
                 "message" : "Deleted resource successfully."
             });

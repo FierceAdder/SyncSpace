@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import useSocket from './useSocket';
+import { useSocket } from '../context/SocketContext';
 import api from '../api/api';
 
 export default function useResourceChat(resourceId) {
@@ -8,78 +8,69 @@ export default function useResourceChat(resourceId) {
   const [loading, setLoading] = useState(true);
   const [typingUser, setTypingUser] = useState(null);
 
-  // Initial load
+  const addOnce = useCallback((comment) => {
+    setComments(prev => prev.some(c => c._id === comment._id) ? prev : [...prev, comment]);
+  }, []);
+
+  // Again after every reconnect, for whatever was said meanwhile
   useEffect(() => {
     if (!resourceId) return;
-    setLoading(true);
+    let current = true;
     api.getResourceComments(resourceId)
-      .then(data => {
-        setComments(data.comments || []);
-      })
+      .then(data => current && setComments(data.comments || []))
       .catch(err => console.error('Failed to load comments:', err))
-      .finally(() => setLoading(false));
-  }, [resourceId]);
+      .finally(() => current && setLoading(false));
+    return () => { current = false; };
+  }, [resourceId, isConnected]);
 
   // Socket room management
   useEffect(() => {
     if (!socket || !isConnected || !resourceId) return;
 
+    const onDelete = ({ commentId }) => setComments(prev => prev.filter(c => c._id !== commentId));
+    const onTyping = ({ userName }) => setTypingUser(userName);
+    const onStopTyping = () => setTypingUser(null);
+
     socket.emit('join_resource', resourceId);
-
-    socket.on('new_comment', (comment) => {
-      setComments(prev => {
-        // Avoid duplicates
-        if (prev.some(c => c._id === comment._id)) return prev;
-        return [...prev, comment];
-      });
-    });
-
-    socket.on('delete_comment', ({ commentId }) => {
-      setComments(prev => prev.filter(c => c._id !== commentId));
-    });
-
-    socket.on('user_typing', ({ userName }) => {
-      setTypingUser(userName);
-    });
-
-    socket.on('user_stop_typing', () => {
-      setTypingUser(null);
-    });
+    socket.on('new_comment', addOnce);
+    socket.on('delete_comment', onDelete);
+    socket.on('user_typing', onTyping);
+    socket.on('user_stop_typing', onStopTyping);
 
     return () => {
       socket.emit('leave_resource', resourceId);
-      socket.off('new_comment');
-      socket.off('delete_comment');
-      socket.off('user_typing');
-      socket.off('user_stop_typing');
+      socket.off('new_comment', addOnce);
+      socket.off('delete_comment', onDelete);
+      socket.off('user_typing', onTyping);
+      socket.off('user_stop_typing', onStopTyping);
     };
-  }, [socket, isConnected, resourceId]);
+  }, [socket, isConnected, resourceId, addOnce]);
 
   const sendComment = useCallback(async (content) => {
     if (!content.trim()) return;
     try {
       const data = await api.addComment(resourceId, content.trim());
-      // The socket will broadcast so we don't need to manually add
+      addOnce(data.comment); // the socket broadcasts it too, unless it is offline
       return data.comment;
     } catch (err) {
       console.error('Failed to send comment:', err);
       throw err;
     }
-  }, [resourceId]);
+  }, [resourceId, addOnce]);
 
   const deleteComment = useCallback(async (commentId) => {
     try {
       await api.deleteComment(commentId);
-      // The socket will broadcast so we don't need to manually remove
+      setComments(prev => prev.filter(c => c._id !== commentId));
     } catch (err) {
       console.error('Failed to delete comment:', err);
       throw err;
     }
   }, []);
 
-  const emitTyping = useCallback((userName) => {
+  const emitTyping = useCallback(() => {
     if (socket && isConnected) {
-      socket.emit('typing', { resourceId, userName });
+      socket.emit('typing', { resourceId });
     }
   }, [socket, isConnected, resourceId]);
 

@@ -1,7 +1,7 @@
 .group-view {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xl);
+  gap: var(--space-lg);
   position: relative;
 }
 
@@ -16,8 +16,8 @@
 }
 
 .group-title {
-  font-size: 1.5rem;
-  font-weight: 700;
+  font-size: 1.75rem;
+  font-weight: 500;
   letter-spacing: -0.02em;
 }
 
@@ -35,6 +35,9 @@
 }
 
 .group-meta-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.85rem;
   color: var(--color-text-secondary);
 }
@@ -45,48 +48,52 @@
   gap: var(--space-sm);
 }
 
-.join-code-btn {
+.join-code {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  padding: 8px 14px;
+  gap: 4px;
+  padding: 4px 4px 4px 14px;
   border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.join-code-btn:hover {
-  box-shadow: var(--shadow-glow);
 }
 
 .join-code-label {
-  font-size: 0.6rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  margin-right: 6px;
+  font-size: 0.8125rem;
   color: var(--color-text-tertiary);
 }
 
-.join-code-value {
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: 0.15em;
-  background: var(--gradient-primary);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+.join-code-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  transition: var(--transition-ui);
 }
+.join-code-btn:hover { background: var(--color-bg-hover); color: var(--color-text-primary); }
 
-.copy-check {
+/* Copy and check share one spot and trade places */
+.copy-icon { display: grid; }
+.copy-icon svg {
+  grid-area: 1 / 1;
+  transition: opacity 160ms ease, transform 160ms var(--ease-out);
+}
+.copy-icon svg:last-child, .copy-icon.copied svg:first-child {
+  opacity: 0;
+  transform: scale(var(--pop));
+}
+.copy-icon.copied svg:last-child {
+  opacity: 1;
+  transform: none;
   color: var(--color-success);
-  animation: scaleIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .group-tabs {
   display: flex;
   gap: 4px;
-  background: var(--color-bg-secondary);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-glass-border);
   padding: 4px;
   border-radius: var(--radius-md);
   width: fit-content;
@@ -98,17 +105,11 @@
   font-size: 0.85rem;
   font-weight: 500;
   color: var(--color-text-secondary);
-  transition: all var(--transition-fast);
+  transition: var(--transition-ui);
 }
 
 .group-tab:hover {
   color: var(--color-text-primary);
-}
-
-.group-tab.active {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
-  font-weight: 600;
 }
 
 .members-list {
@@ -146,25 +147,21 @@
   position: fixed;
   bottom: 24px;
   right: 24px;
-  width: 56px;
-  height: 56px;
-  border-radius: var(--radius-full);
-  background: var(--gradient-primary);
-  /* gradient-primary is near-white in dark mode, blue in light mode
-     color-text-inverse is black in dark (readable on white) and white in light (readable on blue) */
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-xl);
+  background: var(--color-accent);
   color: var(--color-text-inverse);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: var(--shadow-glow-strong), var(--shadow-md);
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+  box-shadow: var(--shadow-md);
+  transition: var(--transition-ui);
+  animation: scaleIn 300ms 300ms var(--ease-out) backwards;
   z-index: 50;
 }
 
-.fab:hover {
-  transform: scale(1.1) rotate(90deg);
-  box-shadow: var(--shadow-glow-strong), var(--shadow-lg);
-}
+.fab:hover { background: var(--color-accent-hover); }
 
 /* Type Selector */
 .type-selector {
@@ -181,11 +178,11 @@
   padding: 10px;
   border-radius: var(--radius-md);
   background: var(--color-bg-secondary);
-  border: 1px solid hsla(210, 20%, 30%, 0.15);
+  border: 1px solid var(--color-glass-border);
   font-size: 0.85rem;
   font-weight: 500;
   color: var(--color-text-secondary);
-  transition: all var(--transition-fast);
+  transition: var(--transition-ui);
 }
 
 .type-option:hover {
@@ -193,15 +190,15 @@
 }
 
 .type-option.active {
-  background: var(--color-accent-subtle);
+  background: var(--color-bg-tertiary);
   border-color: var(--color-accent);
   color: var(--color-accent);
 }
 
 /* Leave Group — red on hover */
 .btn-leave-group:hover {
-  background: hsla(0, 85%, 60%, 0.15);
-  border-color: hsla(0, 85%, 60%, 0.4);
+  background: var(--color-error-subtle);
+  border-color: var(--color-error);
   color: var(--color-error);
 }
 
@@ -216,12 +213,16 @@
     flex-wrap: wrap;
   }
 
+  .group-tabs { width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .group-tab { flex: 1 0 auto; padding: 8px 6px; }
+  .group-tab .hl { margin-left: 0; }
+
   .group-meta-row {
     flex-direction: column;
     gap: var(--space-xs);
   }
 
-  .fab {
-    bottom: 80px;
-  }
+  .fab { bottom: 88px; right: 16px; }
+  .type-selector { flex-wrap: wrap; }
+  .type-option { flex: 1 0 28%; }
 }

@@ -1,11 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Plus, UserPlus, LayoutDashboard, Bookmark, ChevronLeft, ChevronRight, Crown, Users, FolderOpen, X, Lightbulb } from 'lucide-react';
 import api from '../api/api';
 import { useToast } from '../context/ToastContext';
+import { useNotifications } from '../context/NotificationsContext';
 import Avatar from './Avatar';
 import Modal from './Modal';
 import FeedbackModal from './FeedbackModal';
+import Logo from './Logo';
+import useExit from '../hooks/useExit';
 import './Sidebar.css';
 
 export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeave, hoverExpanded }) {
@@ -18,9 +21,12 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
   const [groupDescription, setGroupDescription] = useState('');
   const [joinCode, setJoinCode] = useState('');
   const [loading, setLoading] = useState(false);
+  const sheetRef = useRef(null);
+  useExit(sheetRef, showGroupsSheet, 'sheet');
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
+  const { hasUnread } = useNotifications();
 
   const fetchGroups = async () => {
     try {
@@ -40,7 +46,7 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
     setLoading(true);
     try {
       await api.createGroup(groupName.trim(), groupDescription.trim());
-      toast.success('Group created successfully!');
+      toast.success('Group created');
       setGroupName('');
       setGroupDescription('');
       setShowCreate(false);
@@ -57,7 +63,7 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
     setLoading(true);
     try {
       await api.joinGroup(joinCode.trim());
-      toast.success('Joined group successfully!');
+      toast.success('Joined group');
       setJoinCode('');
       setShowJoin(false);
       fetchGroups();
@@ -85,10 +91,10 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
       >
         <div className="sidebar-inner">
           {/* Logo — always rendered, text fades via CSS */}
-          <div className="sidebar-logo" onClick={() => navigate('/dashboard')}>
-            <div className="logo-icon">S</div>
+          <button className="sidebar-logo" onClick={() => navigate('/dashboard')} aria-label="SyncSpace dashboard">
+            <Logo />
             <span className="logo-text sidebar-label">SyncSpace</span>
-          </div>
+          </button>
 
           <button className="sidebar-toggle-top" onClick={onToggle} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
             {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
@@ -104,7 +110,7 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
               >
                 <item.icon size={18} />
                 {/* Always rendered — CSS hides when collapsed */}
-                <span className="sidebar-label">{item.label}</span>
+                <span className="sidebar-label"><span className="hl">{item.label}</span></span>
               </button>
             ))}
             {/* Feedback nav item */}
@@ -114,20 +120,20 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
               title="Feedback"
             >
               <Lightbulb size={18} />
-              <span className="sidebar-label">Feedback</span>
+              <span className="sidebar-label"><span className="hl">Feedback</span></span>
             </button>
           </nav>
 
           <div className="sidebar-divider" />
 
           <div className="sidebar-groups-header">
-            <span className="section-label sidebar-label">Your Groups</span>
+            <span className="section-label sidebar-label">Your groups</span>
             {/* Always in a row — never stacked — fits within 68px */}
             <div className="group-actions-mini">
-              <button className="icon-btn" onClick={() => setShowCreate(true)} title="Create Group">
+              <button className="icon-btn" onClick={() => setShowCreate(true)} title="Create group">
                 <Plus size={16} />
               </button>
-              <button className="icon-btn" onClick={() => setShowJoin(true)} title="Join Group">
+              <button className="icon-btn" onClick={() => setShowJoin(true)} title="Join group">
                 <UserPlus size={16} />
               </button>
             </div>
@@ -135,7 +141,7 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
 
           <div className="sidebar-groups-list">
             {groups.length === 0 && (
-              <p className="no-groups sidebar-label">No groups yet. Create or join one!</p>
+              <p className="no-groups sidebar-label">No groups yet. Create one, or join with a code.</p>
             )}
             {groups.map(g => (
               <button
@@ -144,10 +150,10 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
                 onClick={() => navigate(`/groups/${g._id}`)}
                 title={g.Group_Name}
               >
-                <Avatar name={g.Group_Name} size={28} />
+                <span className="unread-host"><Avatar name={g.Group_Name} size={28} />{hasUnread({ group: g._id }) && <i className="unread-dot" role="img" aria-label="Unread" />}</span>
                 {/* Always rendered — CSS hides when collapsed */}
                 <div className="group-item-info sidebar-label">
-                  <span className="group-item-name">{g.Group_Name}</span>
+                  <span className="group-item-name"><span className="hl">{g.Group_Name}</span></span>
                   <span className="group-item-meta">
                     {g.isOwner && <Crown size={10} />}
                     <Users size={10} /> {g.memberCount}
@@ -161,9 +167,6 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
 
       {/* Mobile bottom nav */}
       <nav className="mobile-nav">
-        <div className="mobile-nav-logo" onClick={() => navigate('/dashboard')}>
-          <div className="logo-icon" style={{ width: 30, height: 30, fontSize: '0.9rem' }}>S</div>
-        </div>
         {navItems.map(item => (
           <button
             key={item.path}
@@ -171,15 +174,15 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
             onClick={() => navigate(item.path)}
           >
             <item.icon size={20} />
-            <span>{item.label}</span>
+            <span className="hl">{item.label}</span>
           </button>
         ))}
         <button
           className={`mobile-nav-item ${isGroupActive || showGroupsSheet ? 'active' : ''}`}
           onClick={() => setShowGroupsSheet(s => !s)}
         >
-          <FolderOpen size={20} />
-          <span>Groups</span>
+          <span className="unread-host"><FolderOpen size={20} />{hasUnread() && <i className="unread-dot" role="img" aria-label="Unread" />}</span>
+          <span className="hl">Groups</span>
         </button>
         <button className="mobile-nav-item" onClick={() => setShowCreate(true)}>
           <Plus size={20} />
@@ -193,11 +196,11 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
 
       {/* Mobile Groups Bottom Sheet */}
       {showGroupsSheet && (
-        <div className="groups-sheet-overlay" onClick={() => setShowGroupsSheet(false)}>
+        <div className="groups-sheet-overlay" ref={sheetRef} onClick={() => setShowGroupsSheet(false)}>
           <div className="groups-sheet" onClick={e => e.stopPropagation()}>
             <div className="groups-sheet-header">
-              <span className="groups-sheet-title">Your Groups</span>
-              <button className="groups-sheet-close" onClick={() => setShowGroupsSheet(false)}>
+              <span className="groups-sheet-title">Your groups</span>
+              <button className="groups-sheet-close" aria-label="Close" onClick={() => setShowGroupsSheet(false)}>
                 <X size={18} />
               </button>
             </div>
@@ -205,7 +208,7 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
               {groups.length === 0 ? (
                 <div className="groups-sheet-empty">
                   <FolderOpen size={36} strokeWidth={1.2} />
-                  <p>No groups yet.</p>
+                  <p>No groups yet</p>
                   <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
                     <button className="btn-primary" style={{ fontSize: '0.85rem', padding: '8px 16px' }} onClick={() => { setShowGroupsSheet(false); setShowCreate(true); }}>
                       <Plus size={14} /> Create
@@ -222,7 +225,7 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
                     className={`groups-sheet-item ${location.pathname === `/groups/${g._id}` ? 'active' : ''}`}
                     onClick={() => { navigate(`/groups/${g._id}`); setShowGroupsSheet(false); }}
                   >
-                    <Avatar name={g.Group_Name} size={36} />
+                    <span className="unread-host"><Avatar name={g.Group_Name} size={36} />{hasUnread({ group: g._id }) && <i className="unread-dot" role="img" aria-label="Unread" />}</span>
                     <div className="groups-sheet-item-info">
                       <span className="groups-sheet-item-name">{g.Group_Name}</span>
                       <span className="groups-sheet-item-meta">
@@ -240,15 +243,15 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
       )}
 
       {/* Create Group Modal */}
-      <Modal isOpen={showCreate} onClose={() => { setShowCreate(false); setGroupName(''); setGroupDescription(''); }} title="Create a Group" size="sm">
+      <Modal isOpen={showCreate} onClose={() => { setShowCreate(false); setGroupName(''); setGroupDescription(''); }} title="Create a group" size="sm">
         <form onSubmit={handleCreateGroup} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)' }}>
           <div>
             <label style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '6px', display: 'block' }}>
-              Group Name
+              Group name
             </label>
             <input
               className="input-field"
-              placeholder="e.g., CS101 Study Group"
+              placeholder="CS101 study group"
               value={groupName}
               onChange={e => setGroupName(e.target.value)}
               autoFocus
@@ -268,17 +271,17 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
             />
           </div>
           <button className="btn-primary" disabled={loading || !groupName.trim()} style={{ width: '100%' }}>
-            {loading ? <span className="spinner" /> : 'Create Group'}
+            {loading ? <span className="spinner" /> : 'Create group'}
           </button>
         </form>
       </Modal>
 
       {/* Join Group Modal */}
-      <Modal isOpen={showJoin} onClose={() => setShowJoin(false)} title="Join a Group" size="sm">
+      <Modal isOpen={showJoin} onClose={() => setShowJoin(false)} title="Join a group" size="sm">
         <form onSubmit={handleJoinGroup} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)' }}>
           <div>
             <label style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '6px', display: 'block' }}>
-              Join Code
+              Join code
             </label>
             <input
               className="input-field"
@@ -291,7 +294,7 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
             />
           </div>
           <button className="btn-primary" disabled={loading || joinCode.length < 6} style={{ width: '100%' }}>
-            {loading ? <span className="spinner" /> : 'Join Group'}
+            {loading ? <span className="spinner" /> : 'Join group'}
           </button>
         </form>
       </Modal>

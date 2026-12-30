@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useTheme } from '../context/ThemeContext';
 import { ArrowRight, Eye, EyeOff, Mail, Lock, User, Sun, Moon, ScrollText } from 'lucide-react';
+import Logo from '../components/Logo';
 import Modal from '../components/Modal';
+import { ExamPaper, IndexCard, LectureBoard } from '../components/StudyArt';
 import './Auth.css';
 
 export default function Auth() {
@@ -29,12 +31,12 @@ export default function Auth() {
     try {
       if (mode === 'register') {
         await register(email, password, username);
-        toast.success('Account created! Please log in.');
+        toast.success('Account created. Log in to continue.');
         setMode('login');
         setPassword('');
       } else {
         await login(email, password);
-        toast.success('Welcome back!');
+        toast.success('Logged in');
         navigate('/dashboard', { replace: true });
       }
     } catch (err) {
@@ -51,17 +53,16 @@ export default function Auth() {
 
   return (
     <div className="auth-page">
-      <div className="auth-visual" onClick={() => navigate('/')} style={{ cursor: 'pointer' }}>
-        <div className="auth-visual-bg">
-          <div className="auth-glow auth-glow-1" />
-          <div className="auth-glow auth-glow-2" />
+      <div className="auth-visual">
+        <button className="auth-home" onClick={() => navigate('/')} aria-label="SyncSpace home">
+          <Logo /> SyncSpace
+        </button>
+        <div className="auth-desk">
+          <LectureBoard />
+          <ExamPaper />
+          <IndexCard />
         </div>
-        <div className="auth-visual-content">
-          <div className="landing-logo-icon" style={{ width: 56, height: 56, fontSize: '1.5rem' }}>S</div>
-          <h2>SyncSpace</h2>
-          <p>Share. Discover. Learn Together.</p>
-          <span className="auth-back-hint">← Back to Home</span>
-        </div>
+        <p>Past papers, lectures and notes, kept where the whole group can find them</p>
       </div>
 
       <div className="auth-form-side">
@@ -70,17 +71,17 @@ export default function Auth() {
         </button>
         <div className="auth-form-container">
           <div className="auth-form-header">
-            <h1>{mode === 'login' ? 'Welcome back' : 'Create account'}</h1>
+            <h1>{mode === 'login' ? 'Log in' : 'Create your account'}</h1>
             <p>
               {mode === 'login'
-                ? 'Sign in to your SyncSpace account'
+                ? 'Pick up where your groups left off'
                 : 'Start sharing resources with your groups'}
             </p>
           </div>
 
           <form className="auth-form" onSubmit={handleSubmit}>
             {mode === 'register' && (
-              <div className="form-group animate-fade-in-up">
+              <div className="form-group auth-extra">
                 <label>Username</label>
                 <div className="input-wrapper">
                   <User size={16} className="input-icon" />
@@ -114,11 +115,15 @@ export default function Auth() {
             </div>
 
             <div className="form-group">
-              <label>Password</label>
+              <div className="auth-label-row">
+                <label htmlFor="password">Password</label>
+                {mode === 'login' && <Link className="auth-terms-link" to="/reset-password">Forgot password?</Link>}
+              </div>
               <div className="input-wrapper">
                 <Lock size={16} className="input-icon" />
                 <input
                   className="input-field"
+                  id="password"
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••"
                   value={password}
@@ -129,6 +134,7 @@ export default function Auth() {
                 <button
                   type="button"
                   className="password-toggle"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -137,7 +143,7 @@ export default function Auth() {
             </div>
 
             {mode === 'register' && (
-              <label className="auth-terms-checkbox animate-fade-in-up">
+              <label className="auth-terms-checkbox auth-extra">
                 <input
                   type="checkbox"
                   checked={agreedTerms}
@@ -155,7 +161,7 @@ export default function Auth() {
                 <span className="spinner" />
               ) : (
                 <>
-                  {mode === 'login' ? 'Sign In' : 'Create Account'}
+                  {mode === 'login' ? 'Log in' : 'Create account'}
                   <ArrowRight size={16} />
                 </>
               )}
@@ -163,7 +169,7 @@ export default function Auth() {
 
             {mode === 'login' && (
               <p className="auth-terms-notice">
-                By signing in, you agree to our{' '}
+                By logging in, you agree to our{' '}
                 <button type="button" className="auth-terms-link" onClick={() => setShowTerms(true)}>Terms of Service</button>.
               </p>
             )}
@@ -172,7 +178,7 @@ export default function Auth() {
           <div className="auth-switch">
             {mode === 'login' ? "Don't have an account?" : 'Already have an account?'}
             <button onClick={toggleMode} className="auth-switch-btn">
-              {mode === 'login' ? 'Sign Up' : 'Sign In'}
+              {mode === 'login' ? 'Sign up' : 'Log in'}
             </button>
           </div>
         </div>
@@ -223,7 +229,7 @@ export default function Auth() {
 
           <div className="terms-footer">
             <button className="btn-primary" onClick={() => setShowTerms(false)} style={{ width: '100%' }}>
-              I Understand
+              Close
             </button>
           </div>
         </div>

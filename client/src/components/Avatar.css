@@ -3,16 +3,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 700;
+  font-weight: 600;
   color: white;
   flex-shrink: 0;
   position: relative;
   overflow: hidden;
-  transition: transform var(--transition-fast);
-}
-
-.avatar:hover {
-  transform: scale(1.05);
 }
 
 .avatar-img img {
@@ -30,7 +25,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 700;
+  font-weight: 600;
   color: white;
   z-index: 0;
 }

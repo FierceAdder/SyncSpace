@@ -1,11 +1,13 @@
 const express = require("express");
 const verifyToken = require("../middleware/auth");
+const { requireResourceMember } = require("../middleware/membership");
 const Comment = require("../models/Comment");
+const notify = require("../utils/notify");
 
 const router = express.Router();
 
 // Get comments for a resource (initial load)
-router.get('/:resourceId', verifyToken, async (req, res) => {
+router.get('/:resourceId', verifyToken, requireResourceMember, async (req, res) => {
     try {
         const comments = await Comment.find({ Resource_Id: req.params.resourceId })
             .populate('Author', 'UserName Avatar_Url')
@@ -18,10 +20,10 @@ router.get('/:resourceId', verifyToken, async (req, res) => {
 });
 
 // Add a comment
-router.post('/:resourceId', verifyToken, async (req, res) => {
+router.post('/:resourceId', verifyToken, requireResourceMember, async (req, res) => {
     try {
         const { content } = req.body;
-        if (!content || !content.trim()) {
+        if (typeof content !== 'string' || !content.trim()) {
             return res.status(400).json({ message: "Comment content is required." });
         }
 
@@ -38,9 +40,19 @@ router.post('/:resourceId', verifyToken, async (req, res) => {
 
         // Emit via socket.io if available
         const io = req.app.get('io');
-        if (io) {
-            io.to(`resource:${req.params.resourceId}`).emit('new_comment', populated);
-        }
+        const room = `resource:${req.params.resourceId}`;
+        io.to(room).emit('new_comment', populated);
+
+        // Everyone in the conversation, except those reading it right now
+        const reading = new Set((await io.in(room).fetchSockets()).map(s => s.data.userId));
+        const talking = await Comment.distinct('Author', { Resource_Id: req.resource._id });
+        await notify(io, {
+            type: 'comment',
+            actor: req.user.id,
+            users: [req.resource.Posted_By, ...talking].filter(id => !reading.has(String(id))),
+            group: req.resource.Group_Posted_In,
+            resource: req.resource._id
+        });
 
         res.status(201).json({ comment: populated });
     } catch (err) {

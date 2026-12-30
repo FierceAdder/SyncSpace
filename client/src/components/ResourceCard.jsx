@@ -1,7 +1,11 @@
 import { useState } from 'react';
-import { Link, FileText, Play, ExternalLink, ThumbsUp, ThumbsDown, Bookmark, Trash2, AlertTriangle, X, FileIcon, PenLine, Download, MessageCircle } from 'lucide-react';
-import { isBookmarked, toggleBookmark } from '../utils/bookmarks';
+import { Link, FileText, Play, ExternalLink, ThumbsUp, ThumbsDown, Bookmark, Trash2, Pencil, AlertTriangle, X, FileIcon, PenLine, Download, MessageCircle } from 'lucide-react';
+import { useBookmarks } from '../context/BookmarksContext';
+import { useNotifications } from '../context/NotificationsContext';
 import Avatar from './Avatar';
+import Count from './Count';
+import Highlight from './Highlight';
+import { openLink, safeUrl } from '../utils/sanitize';
 import './ResourceCard.css';
 
 function DeleteConfirmInline({ onConfirm, onCancel }) {
@@ -10,7 +14,7 @@ function DeleteConfirmInline({ onConfirm, onCancel }) {
       <AlertTriangle size={13} />
       <span>Delete this resource?</span>
       <button className="delete-confirm-yes" onClick={onConfirm}>Yes</button>
-      <button className="delete-confirm-no" onClick={onCancel}><X size={12} /></button>
+      <button className="delete-confirm-no" aria-label="Keep it" onClick={onCancel}><X size={12} /></button>
     </div>
   );
 }
@@ -22,21 +26,19 @@ function formatFileSize(bytes) {
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 }
 
-export default function ResourceCard({ resource, onVote, onDelete, canDelete, showGroup = false, style, onViewArticle, onViewChat, onDownload }) {
-  const [bookmarked, setBookmarked] = useState(isBookmarked(resource._id));
-  const [voteAnim, setVoteAnim] = useState(null);
+export default function ResourceCard({ resource, onVote, onDelete, canDelete, onEdit, showGroup = false, style, onViewArticle, onViewChat, onDownload, query, settling }) {
+  const { isBookmarked, toggleBookmark } = useBookmarks();
+  const unreadChat = useNotifications().hasUnread({ resource: resource._id });
+  const bookmarked = isBookmarked(resource._id);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const handleBookmark = (e) => {
     e.stopPropagation();
-    const result = toggleBookmark(resource._id);
-    setBookmarked(result);
+    toggleBookmark(resource._id);
   };
 
   const handleVote = (type, e) => {
     e?.stopPropagation();
-    setVoteAnim(type);
-    setTimeout(() => setVoteAnim(null), 400);
     onVote?.(resource._id, type);
   };
 
@@ -49,7 +51,7 @@ export default function ResourceCard({ resource, onVote, onDelete, canDelete, sh
     if (type === 'article' && onViewArticle) {
       onViewArticle(resource);
     } else if ((type === 'link' || type === 'video') && resource.Content) {
-      window.open(resource.Content, '_blank');
+      openLink(resource.Content);
     }
   };
 
@@ -73,7 +75,8 @@ export default function ResourceCard({ resource, onVote, onDelete, canDelete, sh
 
   return (
     <div
-      className={`resource-card glass ${isArticle ? 'resource-card-clickable' : ''}`}
+      id={`resource-${resource._id}`}
+      className={`resource-card glass ${isArticle ? 'resource-card-clickable' : ''} ${settling ? 'settling' : ''}`}
       style={style}
       onClick={handleCardClick}
     >
@@ -84,16 +87,16 @@ export default function ResourceCard({ resource, onVote, onDelete, canDelete, sh
       )}
       <div className="resource-body">
         <div className="resource-meta">
-          <span className="badge">{typeIcon()} {resource.Resource_Type}</span>
-          {resource.Category && <span className="badge badge-cyan">{resource.Category}</span>}
+          <span className="badge resource-type">{typeIcon()} {resource.Resource_Type}</span>
+          {resource.Category && <span className="badge">{resource.Category}</span>}
           {showGroup && resource.Group_Posted_In?.Group_Name && (
-            <span className="resource-group-name">{resource.Group_Posted_In.Group_Name}</span>
+            <span className="badge">{resource.Group_Posted_In.Group_Name}</span>
           )}
           {isFile && resource.File_Size && (
-            <span className="badge" style={{ opacity: 0.7 }}>{formatFileSize(resource.File_Size)}</span>
+            <span className="badge">{formatFileSize(resource.File_Size)}</span>
           )}
         </div>
-        <h4 className="resource-name">{resource.Name || resource.Original_title || 'Untitled'}</h4>
+        <h4 className="resource-name"><Highlight text={resource.Name || resource.Original_title || 'Untitled'} query={query} /></h4>
         {resource.Description && (
           <p className="resource-description">{resource.Description}</p>
         )}
@@ -119,7 +122,7 @@ export default function ResourceCard({ resource, onVote, onDelete, canDelete, sh
         {resource.Content && !isArticle && !isFile && (
           <div className="resource-content">
             {(resource.Resource_Type?.toLowerCase() === 'link' || resource.Resource_Type?.toLowerCase() === 'video') ? (
-              <a href={resource.Content} target="_blank" rel="noopener noreferrer" className="resource-link" onClick={e => e.stopPropagation()}>
+              <a href={safeUrl(resource.Content) || undefined} target="_blank" rel="noopener noreferrer" className="resource-link" onClick={e => e.stopPropagation()}>
                 <ExternalLink size={12} />
                 Open {resource.Resource_Type?.toLowerCase() === 'video' ? 'video' : 'link'}
               </a>
@@ -138,20 +141,25 @@ export default function ResourceCard({ resource, onVote, onDelete, canDelete, sh
               <DeleteConfirmInline onConfirm={handleDeleteConfirm} onCancel={handleDeleteCancel} />
             ) : (
               <>
-                <button className={`vote-btn ${voteAnim === 'up' ? 'vote-pulse' : ''}`} onClick={(e) => handleVote('up', e)} title="Upvote">
+                <button className="vote-btn vote-up" onClick={(e) => handleVote('up', e)} title="Upvote">
                   <ThumbsUp size={14} />
-                  <span>{upvoteCount}</span>
+                  <Count value={upvoteCount} />
                 </button>
-                <button className={`vote-btn ${voteAnim === 'down' ? 'vote-pulse' : ''}`} onClick={(e) => handleVote('down', e)} title="Downvote">
+                <button className="vote-btn vote-down" onClick={(e) => handleVote('down', e)} title="Downvote">
                   <ThumbsDown size={14} />
-                  <span>{downvoteCount}</span>
+                  <Count value={downvoteCount} />
                 </button>
-                <button className={`bookmark-btn ${bookmarked ? 'bookmarked' : ''}`} onClick={handleBookmark} title="Bookmark">
-                  <Bookmark size={14} fill={bookmarked ? 'currentColor' : 'none'} />
+                <button className={`bookmark-btn ${bookmarked ? 'bookmarked' : ''}`} onClick={handleBookmark} title="Bookmark" aria-pressed={bookmarked}>
+                  <Bookmark size={14} />
                 </button>
                 {onViewChat && (
-                  <button className="chat-btn" onClick={(e) => { e.stopPropagation(); onViewChat(resource); }} title="Chat">
-                    <MessageCircle size={14} />
+                  <button className="chat-btn" onClick={(e) => { e.stopPropagation(); onViewChat(resource); }} title="Chat" aria-label={unreadChat ? 'Chat, unread messages' : 'Chat'}>
+                    <span className="unread-host"><MessageCircle size={14} />{unreadChat && <i className="unread-dot" role="img" aria-label="Unread" />}</span>
+                  </button>
+                )}
+                {onEdit && (
+                  <button className="chat-btn" onClick={(e) => { e.stopPropagation(); onEdit(resource); }} title="Edit">
+                    <Pencil size={14} />
                   </button>
                 )}
                 {canDelete && (

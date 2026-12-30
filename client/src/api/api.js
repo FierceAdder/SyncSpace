@@ -47,6 +47,9 @@ const api = {
   register: (body) => request('/user/register', { method: 'POST', body: JSON.stringify(body) }),
   login: (body) => request('/user/login', { method: 'POST', body: JSON.stringify(body) }),
   
+  forgotPassword: (Email) => request('/user/forgot-password', { method: 'POST', body: JSON.stringify({ Email }) }),
+  resetPassword: (token, newPassword) => request('/user/reset-password', { method: 'POST', body: JSON.stringify({ token, newPassword }) }),
+
   // Profile
   getProfile: () => request('/user/profile'),
   updateUsername: (newUsername) => request('/user/update-username', { method: 'PUT', body: JSON.stringify({ newUsername }) }),
@@ -55,6 +58,10 @@ const api = {
   updateAvatar: (fileName, contentType) => request('/user/update-avatar', { method: 'PUT', body: JSON.stringify({ fileName, contentType }) }),
   getGroupsDetail: () => request('/user/groups-detail'),
   
+  getBookmarks: () => request('/user/bookmarks'),
+  setBookmark: (resourceId, saved) => request(`/user/bookmarks/${resourceId}`, { method: 'PUT', body: JSON.stringify({ saved }) }),
+  importBookmarks: (ids) => request('/user/bookmarks/import', { method: 'POST', body: JSON.stringify({ ids }) }),
+
   // Groups
   createGroup: (Group_Name, Description = '') => request('/groups/create', { method: 'POST', body: JSON.stringify({ Group_Name, Description }) }),
   joinGroup: (Join_Code) => request('/groups/join', { method: 'POST', body: JSON.stringify({ Join_Code }) }),
@@ -69,6 +76,7 @@ const api = {
   
   // Resources
   addResource: (body) => request('/resources/add', { method: 'POST', body: JSON.stringify(body) }),
+  updateResource: (resourceId, body) => request(`/resources/${resourceId}`, { method: 'PUT', body: JSON.stringify(body) }),
   getGroupResources: (groupId) => request(`/resources/${groupId}`),
   getRecentResources: () => request('/resources/recents'),
   searchResources: (query, sort = 'relevance') => request(`/resources/search?q=${encodeURIComponent(query)}&sort=${sort}`),
@@ -110,6 +118,23 @@ const api = {
   addComment: (resourceId, content) => request(`/comments/${resourceId}`, { method: 'POST', body: JSON.stringify({ content }) }),
   deleteComment: (commentId) => request(`/comments/${commentId}`, { method: 'DELETE' }),
   
+  // Requests
+  getRequests: (groupId) => request(`/requests/group/${groupId}`),
+  createRequest: (groupId, Text) => request(`/requests/group/${groupId}`, { method: 'POST', body: JSON.stringify({ Text }) }),
+  deleteRequest: (requestId) => request(`/requests/${requestId}`, { method: 'DELETE' }),
+
+  // Exams
+  getExams: (groupId) => request(`/exams/group/${groupId}`),
+  getNextExam: (from) => request(`/exams/next?from=${from}`),
+  createExam: (groupId, body) => request(`/exams/group/${groupId}`, { method: 'POST', body: JSON.stringify(body) }),
+  updateExam: (examId, body) => request(`/exams/${examId}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteExam: (examId) => request(`/exams/${examId}`, { method: 'DELETE' }),
+  tickExamItem: (examId, resourceId, done) => request(`/exams/${examId}/items/${resourceId}`, { method: 'PUT', body: JSON.stringify({ done }) }),
+
+  // Notifications
+  getNotifications: () => request('/notifications'),
+  markNotificationsRead: (which) => request('/notifications/read', { method: 'PUT', body: JSON.stringify(which) }),
+
   // Feedback
   submitFeedback: (body) => request('/feedback', { method: 'POST', body: JSON.stringify(body) }),
   getMyFeedback: () => request('/feedback/mine'),

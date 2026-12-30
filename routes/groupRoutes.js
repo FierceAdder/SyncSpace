@@ -1,4 +1,6 @@
 const verifyToken = require("../middleware/auth");
+const rateLimit = require("../middleware/rateLimit");
+const { deleteGroupData } = require("../utils/cleanup");
 const express = require("express");
 const crypto = require("crypto");
 const User = require("../models/User");
@@ -6,6 +8,13 @@ const Group = require("../models/Group");
 const Resource = require("../models/Resources");
 
 const router = express.Router();
+
+// Take someone's open sockets out of the group's chats
+const closeChats = async (req, userId, groupId) => {
+    const resources = await Resource.find({ Group_Posted_In: groupId }).select('_id').lean();
+    // An empty list would mean every room, including their own
+    if (resources.length) req.app.get('io').in(`user:${userId}`).socketsLeave(resources.map(r => `resource:${r._id}`));
+};
 
 const generateJoinCode = () => {
     const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -40,10 +49,13 @@ router.post("/create", verifyToken, async (req, res) => {
     }
 });
 
-router.post("/join", verifyToken, async (req, res) => {
+const joinLimit = rateLimit({ name: "join", max: 10, minutes: 15, key: req => req.user.id });
+
+router.post("/join", verifyToken, joinLimit, async (req, res) => {
     try {
         const recievedJoinCode = req.body.Join_Code;
-        const group = await Group.findOne({ Join_Code: recievedJoinCode });
+        // An object here would be run as a query and match any group
+        const group = typeof recievedJoinCode === 'string' && await Group.findOne({ Join_Code: recievedJoinCode });
         if (!group) {
             return res.status(400).json({ message: "Invalid Join Code, Group not found" });
         }
@@ -88,12 +100,7 @@ router.delete("/:groupId/delete", verifyToken, async (req, res) => {
             return res.status(404).json({ message: "Group not Found." });
         }
         if (group.Group_Owner_Id.toString() === userId) {
-            await Resource.deleteMany({ Group_Posted_In: groupId });
-            await User.updateMany(
-                { Groups_Part_Of: groupId },
-                { $pull: { Groups_Part_Of: groupId, Groups_Created: groupId } }
-            );
-            await group.deleteOne();
+            await deleteGroupData(groupId);
             return res.status(200).json({ message: "Group deleted successfully" });
         } else {
             return res.status(403).json({ message: "Unauthorized" });
@@ -117,6 +124,7 @@ router.put("/:groupId/leave", verifyToken, async (req, res) => {
         }
         await Group.findByIdAndUpdate(groupId, { $pull: { Members: req.user.id } });
         await User.findByIdAndUpdate(userId, { $pull: { Groups_Part_Of: groupId } });
+        await closeChats(req, userId, groupId);
         return res.status(200).json({ message: "Group Left successfully." });
     } catch (err) {
         console.log("Error : ", err);
@@ -250,6 +258,7 @@ router.delete("/:groupId/members/:memberId", verifyToken, async (req, res) => {
 
         await Group.findByIdAndUpdate(groupId, { $pull: { Members: memberId } });
         await User.findByIdAndUpdate(memberId, { $pull: { Groups_Part_Of: groupId } });
+        await closeChats(req, memberId, groupId);
 
         res.status(200).json({ message: "Member removed successfully." });
     } catch (err) {
