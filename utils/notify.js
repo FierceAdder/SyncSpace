@@ -1,12 +1,12 @@
 const Notification = require('../models/Notification');
 const User = require('../models/User');
 
-// Tells `users` (or the whole group when left out) that `actor` did something.
+// Tells `users` (or the whole group when left out) that `actor` did something, `except` one person.
 // Never throws: a missed notification must not undo the thing it is about.
-async function notify(io, { type, actor, users, group, resource = null, request = null, exam = null }) {
+async function notify(io, { type, actor, users, except, group, resource = null, request = null, exam = null }) {
     try {
         const members = await User.distinct('_id', { ...(users && { _id: { $in: users } }), Groups_Part_Of: group });
-        const to = members.filter(id => String(id) !== String(actor));
+        const to = members.filter(id => ![actor, except].map(String).includes(String(id)));
         if (!to.length) return;
         const writes = to.map(id => ({
             updateOne: {

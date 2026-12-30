@@ -12,6 +12,7 @@ import ArticleEditor from '../components/ArticleEditor';
 import ArticleViewer from '../components/ArticleViewer';
 import FileUploadZone from '../components/FileUploadZone';
 import JoinCode from '../components/JoinCode';
+import RequestSlots, { AskModal } from '../components/RequestSlots';
 import ShelfFilters from '../components/ShelfFilters';
 import { arrangeShelf, EVERYTHING } from '../utils/shelf';
 import CommentThread from '../components/CommentThread';
@@ -41,6 +42,10 @@ export default function GroupView() {
   const activeTab = searchParams.get('tab') || 'resources';
   const setActiveTab = (tab) => setSearchParams(tab === 'resources' ? {} : { tab }, { replace: true });
   const [loading, setLoading] = useState(true);
+  const [requests, setRequests] = useState([]);
+  const [asking, setAsking] = useState(false);
+  const [filling, setFilling] = useState(null); // the request being answered
+  const [settledId, setSettledId] = useState(null); // the resource that just filled one
   const [filters, setFilters] = useState(EVERYTHING);
   const [showAddResource, setShowAddResource] = useState(false);
   const [editing, setEditing] = useState(null); // the resource being edited
@@ -114,11 +119,40 @@ export default function GroupView() {
 
   const fetchResources = async () => {
     try {
-      const data = await api.getGroupResources(groupId);
-      setResources(data.resources || []);
+      const [shelf, open] = await Promise.all([api.getGroupResources(groupId), api.getRequests(groupId)]);
+      setResources(shelf.resources || []);
+      setRequests(open.requests);
     } catch (err) {
       console.error(err);
     }
+  };
+
+  const handleAsk = async (text) => {
+    try {
+      await api.createRequest(groupId, text);
+      setAsking(false);
+      toast.success('Your group has been asked');
+      fetchResources();
+      return true;
+    } catch (err) {
+      toast.error(err.message || 'Could not post your request');
+      return false;
+    }
+  };
+
+  const handleRemoveRequest = async (r) => {
+    try {
+      await api.deleteRequest(r._id);
+      setRequests(prev => prev.filter(x => x._id !== r._id));
+    } catch (err) {
+      toast.error(err.message || 'Could not remove the request');
+    }
+  };
+
+  const startFilling = (r) => {
+    setResName(r.Text);
+    setFilling(r);
+    setShowAddResource(true);
   };
 
   const fetchMembers = async () => {
@@ -276,8 +310,9 @@ export default function GroupView() {
   const closeResourceForm = () => {
     setShowAddResource(false);
     // An unfinished new resource is kept for next time; an edit is not
-    if (editing) {
+    if (editing || filling) {
       setEditing(null);
+      setFilling(null);
       resetResourceForm();
     }
   };
@@ -324,13 +359,17 @@ export default function GroupView() {
     }
 
     // Fix #8: close modal immediately — don't make the user wait
+    if (filling) body.requestId = filling._id;
     setShowAddResource(false);
+    setFilling(null);
     resetResourceForm();
     toast.info('Adding resource…');
 
     try {
-      await api.addResource(body);
-      toast.success('Resource added');
+      const added = await api.addResource(body);
+      if (added.filled) setSettledId(added.id);
+      toast.success(added.filled ? 'Request filled'
+        : body.requestId ? 'Someone answered first. Yours is on the shelf too' : 'Resource added');
       fetchResources();
     } catch (err) {
       toast.error(err.message || 'Failed to add resource');
@@ -345,6 +384,8 @@ export default function GroupView() {
 
   const canFilter = resources.length >= 5;
   const shelf = canFilter ? arrangeShelf(resources, filters) : resources;
+
+  const filtered = canFilter && (filters.type || filters.category);
 
   const tabs = ['resources', 'exams', 'members', ...(group.isOwner ? ['settings'] : [])];
 
@@ -403,7 +444,7 @@ export default function GroupView() {
       <div key={activeTab} className="group-tab-content animate-fade-in-up">
         {activeTab === 'resources' && (
           <>
-            {resources.length === 0 ? (
+            {resources.length === 0 && requests.length === 0 ? (
               <div className="empty-state glass">
                 <FileText size={48} strokeWidth={1} />
                 <h3>No resources yet</h3>
@@ -411,17 +452,29 @@ export default function GroupView() {
                 <button className="btn-primary" onClick={() => setShowAddResource(true)}>
                   <Plus size={16} /> Add resource
                 </button>
+                <button className="btn-secondary" onClick={() => setAsking(true)}>Ask for something</button>
               </div>
             ) : (
               <>
-              {canFilter && <ShelfFilters resources={resources} value={filters} onChange={setFilters} />}
-              {shelf.length === 0 && (
+              <div className="shelf-tools">
+                {canFilter && <ShelfFilters resources={resources} value={filters} onChange={setFilters} />}
+                <button className="btn-secondary" onClick={() => setAsking(true)}>Ask for something</button>
+              </div>
+              {filtered && shelf.length === 0 && (
                 <div className="empty-state glass">
                   <h3>Nothing matches</h3>
                   <button className="btn-secondary" onClick={() => setFilters(EVERYTHING)}>Clear filters</button>
                 </div>
               )}
               <div className="resources-grid">
+                {!filtered && (
+                  <RequestSlots
+                    requests={requests}
+                    canRemove={r => group.isOwner || (!!user?._id && r.Asked_By?._id === user._id)}
+                    onFill={startFilling}
+                    onRemove={handleRemoveRequest}
+                  />
+                )}
                 {shelf.map((r, i) => (
                   <ResourceCard
                     key={r._id}
@@ -429,6 +482,7 @@ export default function GroupView() {
                     onVote={handleVote}
                     onDelete={handleDeleteResource}
                     canDelete={!!(user?._id && user._id === r.Posted_By?._id?.toString() || group?.isOwner)}
+                    settling={r._id === settledId}
                     onEdit={user?._id && user._id === r.Posted_By?._id ? startEditing : undefined}
                     onViewArticle={(res) => setViewingArticle(res)}
                     onViewChat={(res) => setSearchParams({ chat: res._id })}
@@ -559,8 +613,9 @@ export default function GroupView() {
       </button>
 
       {/* Add resource Modal */}
-      <Modal isOpen={showAddResource || !!editing} onClose={closeResourceForm} title={editing ? 'Edit resource' : 'Add a resource'} size={resType === 'article' ? 'lg' : 'md'}>
+      <Modal isOpen={showAddResource || !!editing} onClose={closeResourceForm} title={editing ? 'Edit resource' : filling ? 'I have this' : 'Add a resource'} size={resType === 'article' ? 'lg' : 'md'}>
         <form onSubmit={editing ? handleSaveEdit : handleAddResource} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)' }}>
+          {filling && <p className="fill-note">{filling.Asked_By?.UserName || 'Someone'} is looking for <b>{filling.Text}</b></p>}
           {!editing && <div>
             <label style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '8px', display: 'block' }}>Type</label>
             <div className="type-selector">
@@ -640,6 +695,8 @@ export default function GroupView() {
           </button>
         </form>
       </Modal>
+
+      <AskModal isOpen={asking} onClose={() => setAsking(false)} onAsk={handleAsk} />
 
       {/* Article Viewer */}
       <ArticleViewer

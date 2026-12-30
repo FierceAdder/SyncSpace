@@ -118,6 +118,11 @@ const api = {
   addComment: (resourceId, content) => request(`/comments/${resourceId}`, { method: 'POST', body: JSON.stringify({ content }) }),
   deleteComment: (commentId) => request(`/comments/${commentId}`, { method: 'DELETE' }),
   
+  // Requests
+  getRequests: (groupId) => request(`/requests/group/${groupId}`),
+  createRequest: (groupId, Text) => request(`/requests/group/${groupId}`, { method: 'POST', body: JSON.stringify({ Text }) }),
+  deleteRequest: (requestId) => request(`/requests/${requestId}`, { method: 'DELETE' }),
+
   // Exams
   getExams: (groupId) => request(`/exams/group/${groupId}`),
   getNextExam: (from) => request(`/exams/next?from=${from}`),

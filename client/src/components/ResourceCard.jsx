@@ -26,7 +26,7 @@ function formatFileSize(bytes) {
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 }
 
-export default function ResourceCard({ resource, onVote, onDelete, canDelete, onEdit, showGroup = false, style, onViewArticle, onViewChat, onDownload, query }) {
+export default function ResourceCard({ resource, onVote, onDelete, canDelete, onEdit, showGroup = false, style, onViewArticle, onViewChat, onDownload, query, settling }) {
   const { isBookmarked, toggleBookmark } = useBookmarks();
   const unreadChat = useNotifications().hasUnread({ resource: resource._id });
   const bookmarked = isBookmarked(resource._id);
@@ -76,7 +76,7 @@ export default function ResourceCard({ resource, onVote, onDelete, canDelete, on
   return (
     <div
       id={`resource-${resource._id}`}
-      className={`resource-card glass ${isArticle ? 'resource-card-clickable' : ''}`}
+      className={`resource-card glass ${isArticle ? 'resource-card-clickable' : ''} ${settling ? 'settling' : ''}`}
       style={style}
       onClick={handleCardClick}
     >

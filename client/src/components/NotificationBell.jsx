@@ -12,6 +12,8 @@ const name = n => <b>{n.Resource?.Name || 'a resource'}</b>;
 const TEXT = {
   comment: n => n.Count > 1 ? <>{n.Count} new messages on {name(n)}</> : <>{n.Actor?.UserName || 'Someone'} wrote on {name(n)}</>,
   exam: n => <>{n.Actor?.UserName || 'Someone'} scheduled <b>{n.Exam?.Title || 'an exam'}</b></>,
+  request: n => <>{n.Actor?.UserName || 'Someone'} is looking for <b>{n.Request?.Text || 'something'}</b></>,
+  filled: n => <>{n.Actor?.UserName || 'Someone'} found <b>{n.Request?.Text || 'your request'}</b> for you</>,
   resource: n => <>{n.Actor?.UserName || 'Someone'} shared {name(n)}</>,
 };
 

@@ -15,6 +15,7 @@ router.get('/', verifyToken, async (req, res) => {
             .populate('Group', 'Group_Name')
             .populate('Resource', 'Name')
             .populate('Exam', 'Title')
+            .populate('Request', 'Text')
             .lean(),
         Notification.find({ ...mine, Read: false }).select('Group Resource Type').limit(500).lean()
     ]);

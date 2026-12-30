@@ -11,6 +11,7 @@ const resourceRoutes = require('./routes/resourceRoutes');
 const feedbackRoutes = require('./routes/feedbackRoutes');
 const commentRoutes = require('./routes/commentRoutes');
 const examRoutes = require('./routes/examRoutes');
+const requestRoutes = require('./routes/requestRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 
 const User = require('./models/User');
@@ -101,6 +102,7 @@ function createApp() {
     app.use('/api/comments', commentRoutes);
     app.use('/api/notifications', notificationRoutes);
     app.use('/api/exams', examRoutes);
+    app.use('/api/requests', requestRoutes);
 
     // Public stats endpoint (no auth required)
     app.get('/api/stats', async (req, res) => {

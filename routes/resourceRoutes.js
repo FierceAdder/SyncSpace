@@ -4,6 +4,9 @@ const { isMember, requireResourceMember } = require('../middleware/membership');
 const { deleteResourceData } = require('../utils/cleanup');
 const linkPreview = require('../utils/linkPreview');
 const notify = require('../utils/notify');
+const { isValidObjectId } = require('mongoose');
+const Notification = require('../models/Notification');
+const Request = require('../models/Request');
 const Resource=require("../models/Resources");
 const User = require("../models/User");
 const Group = require("../models/Group");
@@ -48,9 +51,22 @@ router.post('/add',verifyToken,async (req,res)=>{
             }
 
             await newResource.save();
-            await notify(req.app.get('io'), { type: 'resource', actor: userId, group: newResource.Group_Posted_In, resource: newResource._id });
+            const io = req.app.get('io');
+            const about = { actor: userId, group: newResource.Group_Posted_In, resource: newResource._id };
+            // Only an open request matches, so when two people answer at once the first one fills it
+            const request = isValidObjectId(details.requestId) && await Request.findOneAndUpdate(
+                { _id: String(details.requestId), Group_Id: newResource.Group_Posted_In, Filled_By_Resource: null },
+                { Filled_By_Resource: newResource._id }
+            );
+            if(request){
+                await Notification.deleteMany({ Group: request.Group_Id, Request: request._id, Type: 'request' });
+                await notify(io, { ...about, type: 'filled', users: [request.Asked_By], request: request._id });
+            }
+            await notify(io, { ...about, type: 'resource', except: request?.Asked_By });
             res.status(201).json({
-                "message" : "Resource added successfully"
+                "message" : "Resource added successfully",
+                "id" : newResource._id,
+                "filled" : !!request
             })
         }else{
             res.status(403).json({
