@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, FileText, Play, ExternalLink, ThumbsUp, ThumbsDown, Bookmark, Trash2, AlertTriangle, X, FileIcon, PenLine, Download, MessageCircle } from 'lucide-react';
+import { Link, FileText, Play, ExternalLink, ThumbsUp, ThumbsDown, Bookmark, Trash2, Pencil, AlertTriangle, X, FileIcon, PenLine, Download, MessageCircle } from 'lucide-react';
 import { useBookmarks } from '../context/BookmarksContext';
 import Avatar from './Avatar';
 import Count from './Count';
@@ -25,7 +25,7 @@ function formatFileSize(bytes) {
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 }
 
-export default function ResourceCard({ resource, onVote, onDelete, canDelete, showGroup = false, style, onViewArticle, onViewChat, onDownload, query }) {
+export default function ResourceCard({ resource, onVote, onDelete, canDelete, onEdit, showGroup = false, style, onViewArticle, onViewChat, onDownload, query }) {
   const { isBookmarked, toggleBookmark } = useBookmarks();
   const bookmarked = isBookmarked(resource._id);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -152,6 +152,11 @@ export default function ResourceCard({ resource, onVote, onDelete, canDelete, sh
                 {onViewChat && (
                   <button className="chat-btn" onClick={(e) => { e.stopPropagation(); onViewChat(resource); }} title="Chat">
                     <MessageCircle size={14} />
+                  </button>
+                )}
+                {onEdit && (
+                  <button className="chat-btn" onClick={(e) => { e.stopPropagation(); onEdit(resource); }} title="Edit">
+                    <Pencil size={14} />
                   </button>
                 )}
                 {canDelete && (

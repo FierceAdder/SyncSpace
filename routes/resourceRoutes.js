@@ -2,10 +2,10 @@ const express=require("express");
 const verifyToken=require("../middleware/auth");
 const { isMember, requireResourceMember } = require('../middleware/membership');
 const { deleteResourceData } = require('../utils/cleanup');
+const linkPreview = require('../utils/linkPreview');
 const Resource=require("../models/Resources");
 const User = require("../models/User");
 const Group = require("../models/Group");
-const ogs = require('open-graph-scraper');
 const { generatePresignedUploadUrl, generatePresignedDownloadUrl } = require('../utils/s3');
 
 const router=express.Router();
@@ -43,46 +43,7 @@ router.post('/add',verifyToken,async (req,res)=>{
             }
 
             if(details.Resource_Type.toLowerCase()==="link" || details.Resource_Type.toLowerCase()==="video"){
-                // Helper: extract YouTube video ID from various URL formats
-                const getYouTubeId = (url) => {
-                    try {
-                        const u = new URL(url);
-                        if (u.hostname === 'youtu.be') return u.pathname.slice(1).split('?')[0];
-                        if (u.hostname.includes('youtube.com')) return u.searchParams.get('v');
-                    } catch { /* ignore */ }
-                    return null;
-                };
-
-                const ytId = getYouTubeId(details.Content);
-                if (ytId) {
-                    // Use YouTube's direct thumbnail CDN — no scraping needed
-                    newResource.Thumbnail_url = `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
-                    // Also try to fetch the OG title for YouTube
-                    try {
-                        const ogData = await ogs({ url: details.Content });
-                        if (ogData?.result?.ogTitle) newResource.Original_title = ogData.result.ogTitle;
-                    } catch { /* title is optional */ }
-                } else {
-                    // Non-YouTube: use OGS for full metadata
-                    try{
-                        const ogData = await ogs({ url: details.Content });
-                        if (ogData && ogData.result) {
-                            newResource.Thumbnail_url = ogData.result.ogImage ? ogData.result.ogImage[0].url : '';
-                            newResource.Original_title = ogData.result.ogTitle || '';
-                        }
-                    }catch(err){
-                        console.log("OG Scraping Error : ",err);
-                    }
-                    // Fallback to favicon if OGS gave nothing
-                    if(!newResource.Thumbnail_url){
-                        try{
-                            const urlObj = new URL(details.Content);
-                            newResource.Thumbnail_url = `https://www.google.com/s2/favicons?domain=${urlObj.hostname}&sz=128`;
-                        }catch(err){
-                            console.log("Favicon Fetch Error : ",err);
-                        }
-                    }
-                }
+                Object.assign(newResource, await linkPreview(details.Content));
             }
 
             await newResource.save();
@@ -324,6 +285,31 @@ router.put("/:resourceId/downvote", verifyToken, requireResourceMember, async (r
         console.log("Error : ", err);
         res.status(500).json({ message: "Error Occured" });
     }
+});
+
+// Only the person who posted it can edit it, and only these fields
+router.put("/:resourceId", verifyToken, requireResourceMember, async (req, res) => {
+    const resource = req.resource;
+    if (String(resource.Posted_By) !== req.user.id) {
+        return res.status(403).json({ message: "Only the person who posted this can edit it." });
+    }
+    const type = resource.Resource_Type?.toLowerCase();
+    const body = { article: ['Article_Body'], file: [] }[type] || ['Content'];
+    const changes = {};
+    for (const field of ['Name', 'Description', 'Category', ...body]) {
+        const value = req.body?.[field];
+        if (value === undefined) continue;
+        if (typeof value !== 'string') return res.status(400).json({ message: "Invalid request." });
+        changes[field] = value.trim();
+    }
+    if (changes.Name === '' || changes.Content === '') return res.status(400).json({ message: "Name and content cannot be empty." });
+    if (changes.Description?.length > 100) return res.status(400).json({ message: "Keep the description under 100 characters." });
+
+    if (['link', 'video'].includes(type) && changes.Content && changes.Content !== resource.Content) {
+        Object.assign(changes, await linkPreview(changes.Content));
+    }
+    await resource.set(changes).save();
+    res.json({ message: "Resource updated." });
 });
 
 router.delete("/:resourceId",verifyToken,async (req,res)=>{

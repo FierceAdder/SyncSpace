@@ -11,6 +11,8 @@ import ArticleEditor from '../components/ArticleEditor';
 import ArticleViewer from '../components/ArticleViewer';
 import FileUploadZone from '../components/FileUploadZone';
 import JoinCode from '../components/JoinCode';
+import ShelfFilters from '../components/ShelfFilters';
+import { arrangeShelf, EVERYTHING } from '../utils/shelf';
 import CommentThread from '../components/CommentThread';
 import { Copy, Crown, Users, RefreshCw, Trash2, LogOut, Plus, Link, Play, FileText, Check, Pencil, Save, X, PenLine, FileIcon, MessageCircle, Eye, EyeOff } from 'lucide-react';
 import { copyToClipboard } from '../utils/helpers';
@@ -33,7 +35,10 @@ export default function GroupView() {
   const [members, setMembers] = useState([]);
   const [activeTab, setActiveTab] = useState('resources');
   const [loading, setLoading] = useState(true);
+  const [filters, setFilters] = useState(EVERYTHING);
   const [showAddResource, setShowAddResource] = useState(false);
+  const [editing, setEditing] = useState(null); // the resource being edited
+  const [saving, setSaving] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [showRegenConfirm, setShowRegenConfirm] = useState(false);
@@ -71,6 +76,7 @@ export default function GroupView() {
   // Gate fetches on auth being fully resolved — prevents "token required" on direct URL load
   useEffect(() => {
     if (authLoading) return;
+    setFilters(EVERYTHING);
     fetchGroup();
     fetchResources();
   }, [groupId, authLoading]);
@@ -231,6 +237,42 @@ export default function GroupView() {
     setResType('link');
   };
 
+  const startEditing = (r) => {
+    setResType(r.Resource_Type?.toLowerCase());
+    setResName(r.Name || '');
+    setResContent(r.Content || '');
+    setResDescription(r.Description || '');
+    setResCategory(r.Category || '');
+    setArticleBody(r.Article_Body || '');
+    setEditing(r);
+  };
+
+  const closeResourceForm = () => {
+    setShowAddResource(false);
+    // An unfinished new resource is kept for next time; an edit is not
+    if (editing) {
+      setEditing(null);
+      resetResourceForm();
+    }
+  };
+
+  // Stays open until saved, so a failed save loses nothing
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await api.updateResource(editing._id, {
+        Name: resName, Description: resDescription, Category: resCategory, Content: resContent, Article_Body: articleBody,
+      });
+      toast.success('Changes saved');
+      closeResourceForm();
+      fetchResources();
+    } catch (err) {
+      toast.error(err.message || 'Could not save your changes');
+    }
+    setSaving(false);
+  };
+
   const handleAddResource = async (e) => {
     e.preventDefault();
 
@@ -274,6 +316,9 @@ export default function GroupView() {
   }
 
   if (!group) return null;
+
+  const canFilter = resources.length >= 5;
+  const shelf = canFilter ? arrangeShelf(resources, filters) : resources;
 
   const tabs = ['resources', 'members', ...(group.isOwner ? ['settings'] : [])];
 
@@ -342,14 +387,23 @@ export default function GroupView() {
                 </button>
               </div>
             ) : (
+              <>
+              {canFilter && <ShelfFilters resources={resources} value={filters} onChange={setFilters} />}
+              {shelf.length === 0 && (
+                <div className="empty-state glass">
+                  <h3>Nothing matches</h3>
+                  <button className="btn-secondary" onClick={() => setFilters(EVERYTHING)}>Clear filters</button>
+                </div>
+              )}
               <div className="resources-grid">
-                {resources.map((r, i) => (
+                {shelf.map((r, i) => (
                   <ResourceCard
                     key={r._id}
                     resource={r}
                     onVote={handleVote}
                     onDelete={handleDeleteResource}
                     canDelete={!!(user?._id && user._id === r.Posted_By?._id?.toString() || group?.isOwner)}
+                    onEdit={user?._id && user._id === r.Posted_By?._id ? startEditing : undefined}
                     onViewArticle={(res) => setViewingArticle(res)}
                     onViewChat={(res) => setChatResource(res)}
                     onDownload={handleDownload}
@@ -357,6 +411,7 @@ export default function GroupView() {
                   />
                 ))}
               </div>
+              </>
             )}
           </>
         )}
@@ -474,9 +529,9 @@ export default function GroupView() {
       </button>
 
       {/* Add resource Modal */}
-      <Modal isOpen={showAddResource} onClose={() => setShowAddResource(false)} title="Add a resource" size={resType === 'article' ? 'lg' : 'md'}>
-        <form onSubmit={handleAddResource} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)' }}>
-          <div>
+      <Modal isOpen={showAddResource || !!editing} onClose={closeResourceForm} title={editing ? 'Edit resource' : 'Add a resource'} size={resType === 'article' ? 'lg' : 'md'}>
+        <form onSubmit={editing ? handleSaveEdit : handleAddResource} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)' }}>
+          {!editing && <div>
             <label style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '8px', display: 'block' }}>Type</label>
             <div className="type-selector">
               {[
@@ -497,7 +552,7 @@ export default function GroupView() {
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
           <div>
             <label style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '6px', display: 'block' }}>Name</label>
             <input className="input-field" placeholder="Resource name" value={resName} onChange={e => setResName(e.target.value)} required />
@@ -523,7 +578,7 @@ export default function GroupView() {
               </label>
               <ArticleEditor value={articleBody} onChange={setArticleBody} />
             </div>
-          ) : resType === 'file' ? (
+          ) : resType === 'file' ? !editing && (
             <div>
               <label style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '6px', display: 'block' }}>
                 File
@@ -550,8 +605,8 @@ export default function GroupView() {
             <label style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '6px', display: 'block' }}>Category</label>
             <input className="input-field" placeholder="Lecture notes, tutorials" value={resCategory} onChange={e => setResCategory(e.target.value)} />
           </div>
-          <button className="btn-primary" style={{ width: '100%' }}>
-            <Plus size={16} /> Add resource
+          <button className="btn-primary" style={{ width: '100%' }} disabled={saving}>
+            {editing ? <><Save size={16} /> Save changes</> : <><Plus size={16} /> Add resource</>}
           </button>
         </form>
       </Modal>

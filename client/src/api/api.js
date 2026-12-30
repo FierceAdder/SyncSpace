@@ -73,6 +73,7 @@ const api = {
   
   // Resources
   addResource: (body) => request('/resources/add', { method: 'POST', body: JSON.stringify(body) }),
+  updateResource: (resourceId, body) => request(`/resources/${resourceId}`, { method: 'PUT', body: JSON.stringify(body) }),
   getGroupResources: (groupId) => request(`/resources/${groupId}`),
   getRecentResources: () => request('/resources/recents'),
   searchResources: (query, sort = 'relevance') => request(`/resources/search?q=${encodeURIComponent(query)}&sort=${sort}`),

@@ -278,3 +278,12 @@
 @media (pointer: coarse) {
   .vote-btn, .bookmark-btn, .delete-btn, .chat-btn { min-height: 40px; min-width: 36px; justify-content: center; }
 }
+
+/* Long names give way so every action stays inside the card */
+.resource-poster { min-width: 0; }
+.resource-poster > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resource-actions { flex: none; }
+.resource-actions > button { padding-inline: 6px; }
+@media (max-width: 400px) {
+  .resource-footer { flex-wrap: wrap; }
+}
