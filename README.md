@@ -1,195 +1,216 @@
+<div align="center">
+
 # SyncSpace
 
-> Share. Discover. Collaborate.
+**One shelf for everything your study group shares.**
 
-SyncSpace is a full-stack collaborative resource-sharing platform. Create groups, invite members via 6-character join codes, and curate links, videos, and files — all with real-time chat, rich link previews, and a polished dark/light UI.
+Links, videos, notes, articles and files in one place, with a live chat on every one of them.
 
----
+![React](https://img.shields.io/badge/React-19-20232a?logo=react)
+![Express](https://img.shields.io/badge/Express-5-20232a?logo=express)
+![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose_9-20232a?logo=mongodb)
+![Socket.IO](https://img.shields.io/badge/Socket.IO-4-20232a?logo=socketdotio)
+![Node.js](https://img.shields.io/badge/Node.js-22.12+-20232a?logo=nodedotjs)
 
-## ✨ Features
+[Features](#features) · [Getting started](#getting-started) · [Architecture](#architecture) · [Deployment](#deployment) · [Security](#security)
 
-- **Groups** — Create groups, share a join code, manage members. Group owners can regenerate codes and remove members.
-- **Resource Sharing** — Share links, videos, notes, articles, and files, filter and sort the shelf, and edit what you posted. The backend automatically fetches Open Graph metadata (title, description, thumbnail) for link previews.
-- **Real-time Chat** — Per-resource comment threads with live typing indicators powered by Socket.io.
-- **Exams** — The group owner sets a date and picks what to revise. Everyone gets the countdown and ticks things off; the group sees how many are done, never who isn't.
-- **Requests** — Ask for something that's missing. It shows as an empty slot on the shelf until someone fills it.
-- **Notifications** — A bell and unread dots for replies, new resources, requests, and exams, updated live.
-- **Live Search** — Instant resource search across all your groups (`⌘K` to focus).
-- **Bookmarks & Voting** — Save resources to your account, on every device; upvote/downvote content.
-- **Profile** — View your contributed resources and joined groups.
-- **Password Reset** — By email, with a link that works once.
-- **Feedback** — In-app feedback modal backed by a dedicated API route.
-- **Dark / Light Mode** — First-class theming with a curated HSL color palette.
-- **Persistent Sidebar** — Collapsible and resizable sidebar with state saved across reloads via `localStorage`.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/group-dark.webp">
+  <img src="docs/screenshots/group-light.webp" alt="A group's shelf in SyncSpace, with an open request, links, notes and an article" width="100%">
+</picture>
 
----
+</div>
 
-## 🛠️ Tech Stack
+## Overview
+
+Study material usually ends up scattered across group chats, drives and browser tabs. SyncSpace gives each group a shared shelf instead. Create a group, send its six-character join code, and everyone can add resources, vote up the useful ones and talk them through right where they are.
+
+## Features
+
+### Revise together
+
+The group owner sets an exam date and picks what to revise. Everyone gets a countdown and a checklist of their own. The group sees how many people have finished each item, never who hasn't.
+
+<img src="docs/screenshots/exams.webp" alt="An exam 12 days away, with a revision checklist and group progress" width="100%">
+
+### Talk about the thing itself
+
+Every resource has its own live chat with typing indicators, so questions stay next to what they are about.
+
+<img src="docs/screenshots/chat.webp" alt="A live chat about a resource" width="100%">
+
+### Keep up without checking
+
+A live bell and unread dots cover replies, new resources, requests and exams.
+
+<img src="docs/screenshots/notifications.webp" alt="The notifications menu open over the dashboard, in the dark theme" width="100%">
+
+### Works on your phone
+
+<p align="center">
+  <img src="docs/screenshots/mobile-dashboard.webp" alt="Dashboard on a phone" width="32%">
+  <img src="docs/screenshots/mobile-exams.webp" alt="Exam checklist on a phone" width="32%">
+  <img src="docs/screenshots/mobile-chat.webp" alt="Resource chat on a phone" width="32%">
+</p>
+
+### Everything else
+
+| | |
+|---|---|
+| **Resources** | Links and videos with automatic previews, notes, articles written in a built-in editor, and files up to 10 MB |
+| **Requests** | Ask for something that's missing. It shows as an empty slot on the shelf until someone fills it |
+| **Search** | Search every group you belong to from one box (`⌘K`) |
+| **Filters and voting** | Filter the shelf by type or category, sort it, and vote resources up or down |
+| **Bookmarks** | Saved to your account, so they follow you between devices |
+| **Group controls** | Owners can remove members, replace the join code and edit or delete the group |
+| **Accounts** | Profiles, avatars, and password reset by email |
+| **Themes** | Light and dark, with support for reduced motion |
+
+## Tech stack
 
 | Layer | Technology |
 |---|---|
-| **Frontend** | React 19, Vite 8, React Router v7, Lucide React |
-| **Styling** | Vanilla CSS with CSS custom properties (no Tailwind) |
-| **Real-time** | Socket.io (client + server) |
-| **Backend** | Node.js, Express 5 |
-| **Database** | MongoDB via Mongoose |
-| **Auth** | JWT + bcryptjs |
-| **File Storage** | AWS S3 + presigned URLs |
-| **Link Previews** | open-graph-scraper |
+| Frontend | React 19, React Router 7, Vite 8, plain CSS with custom properties |
+| Backend | Node.js, Express 5 |
+| Real time | Socket.IO 4 |
+| Database | MongoDB with Mongoose 9 |
+| Authentication | JSON Web Tokens, bcrypt |
+| File storage | Amazon S3 with presigned URLs |
+| Email | Nodemailer over Gmail |
 
----
-
-## 🚀 Getting Started (Local Development)
+## Getting started
 
 ### Prerequisites
-- Node.js v22.12+
-- MongoDB (local instance or [MongoDB Atlas](https://www.mongodb.com/atlas))
-- AWS S3 bucket (for file uploads)
 
-### 1. Clone & Install
+- Node.js 22.12 or newer
+- MongoDB, running locally or on [Atlas](https://www.mongodb.com/atlas)
+- An S3 bucket, only if you want file uploads
+
+### 1. Install
 
 ```bash
 git clone https://github.com/FierceAdder/SyncSpace.git
 cd SyncSpace
-
-# Install backend dependencies
 npm install
-
-# Install frontend dependencies
-cd client && npm install && cd ..
+npm install --prefix client
 ```
 
-### 2. Environment Variables
+### 2. Configure
 
-Create a `.env` file in the root directory:
+Create a `.env` file in the project root:
 
 ```env
 MONGO_URI=mongodb://localhost:27017/SyncSpace
-JWT_SECRET=your_super_secret_jwt_key
-
-AWS_REGION=your-region
-AWS_ACCESS_KEY_ID=your_access_key
-AWS_SECRET_ACCESS_KEY=your_secret_key
-AWS_S3_BUCKET=your-bucket-name
-
-# Password reset emails (optional locally: without them the link is printed in the server log)
-APP_URL=http://localhost:5173
-SMTP_USER=you@gmail.com
-SMTP_PASS=your_16_character_app_password
+JWT_SECRET=replace-with-a-long-random-string
 ```
 
-`SMTP_PASS` is a Gmail **app password**, not your normal one. Turn on 2-Step Verification for the account, then create one at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords).
+| Variable | Needed for | Description |
+|---|---|---|
+| `MONGO_URI` | Always | MongoDB connection string |
+| `JWT_SECRET` | Always | Signs login tokens. Use a long random string |
+| `PORT` | Optional | API port, `3000` by default |
+| `AWS_REGION` | File uploads | Region of the bucket |
+| `AWS_ACCESS_KEY_ID` | File uploads | AWS access key |
+| `AWS_SECRET_ACCESS_KEY` | File uploads | AWS secret key |
+| `AWS_S3_BUCKET` | File uploads | Bucket name |
+| `APP_URL` | Password reset | Address of the site, used in reset links |
+| `SMTP_USER` | Password reset | Gmail address that sends the emails |
+| `SMTP_PASS` | Password reset | Gmail [app password](https://myaccount.google.com/apppasswords), not the account's own. It needs 2-Step Verification |
 
-### 3. Run the Development Servers
+Email is optional in development. Without it, reset links are printed in the server log.
 
-You need two terminals running simultaneously:
+### 3. Run
 
-**Terminal 1 — Backend API** (runs on `http://localhost:3000`):
+Start the API and the client in two terminals:
+
 ```bash
-node server.js
+node server.js                  # API on http://localhost:3000
 ```
 
-**Terminal 2 — Frontend** (runs on `http://localhost:5173`):
 ```bash
-cd client
-npm run dev
+npm run dev --prefix client     # App on http://localhost:5173
 ```
 
-Then open `http://localhost:5173` in your browser.
+Then open `http://localhost:5173`.
 
-### 4. Run the Tests
+### 4. Test
 
 ```bash
 npm test
 ```
 
-The tests need MongoDB running locally. They use their own throwaway databases and delete them afterwards.
+The tests need MongoDB running locally. Each file uses its own throwaway database and deletes it afterwards.
 
----
+## Architecture
 
-## 🏗️ Project Structure
+```mermaid
+flowchart LR
+    Client["React client"]
+    Server["Express + Socket.IO"]
+    DB[("MongoDB")]
+    S3[("Amazon S3")]
+    Mail["Gmail"]
+
+    Client -- "REST /api" --> Server
+    Client <-- "Live chat and notifications" --> Server
+    Client -- "Uploads and downloads<br/>with presigned URLs" --> S3
+    Server --> DB
+    Server -- "Signs URLs" --> S3
+    Server -- "Password resets" --> Mail
+```
+
+In production, one Node process serves the API, the live connection and the built client.
 
 ```
 SyncSpace/
-├── client/                  # React frontend (Vite)
-│   └── src/
-│       ├── api/             # Centralized API client (api.js)
-│       ├── components/      # Shared UI components (Sidebar, Header, Modal, etc.)
-│       ├── context/         # React context providers (Auth, Theme, Toast, Socket, Bookmarks, Notifications)
-│       ├── hooks/           # Custom hooks (useResourceChat, useExit, etc.)
-│       ├── pages/           # Page-level views
-│       │   ├── Landing      # Public landing page
-│       │   ├── Auth         # Login & register
-│       │   ├── Dashboard    # User home
-│       │   ├── GroupView    # Group detail, resources, chat
-│       │   ├── Bookmarks    # Saved resources
-│       │   ├── Search       # Global resource search
-│       │   └── Profile      # User profile
-│       └── utils/           # Helper functions
-├── middleware/              # JWT auth, group membership, rate limits
-├── models/                  # Mongoose schemas (User, Group, Resources, etc.)
-├── routes/                  # Express route handlers
-│   ├── userRoutes.js        # Auth & profile
-│   ├── groupRoutes.js       # Group CRUD & members
-│   ├── resourceRoutes.js    # Resource CRUD, S3 uploads, OG scraping
-│   ├── commentRoutes.js     # Resource comments
-│   ├── examRoutes.js        # Exams and revision checklists
-│   ├── requestRoutes.js     # Requests for missing resources
-│   ├── notificationRoutes.js # Bell and unread dots
-│   └── feedbackRoutes.js    # In-app feedback
-├── utils/                   # Backend utilities (S3, email, notifications, cleanup)
-├── test/                    # Server tests (node:test)
-├── app.js                   # Express + Socket.io app
-├── server.js                # Connects to MongoDB and starts the app
-├── package.json
-└── .env                     # Environment variables (not committed)
+├── client/src/
+│   ├── api/            One method per API endpoint
+│   ├── components/     Shared interface pieces
+│   ├── context/        Login, theme, socket, bookmarks, notifications, toasts
+│   ├── hooks/          Chat, exit motion, scroll reveal, tilt
+│   ├── pages/          One file per screen
+│   └── utils/          Dates, sorting, sanitizing
+├── middleware/         Login, group membership, rate limits
+├── models/             Mongoose schemas
+├── routes/             API routes, one file per area
+├── utils/              S3, email, notifications, link previews, cleanup
+├── test/               Server tests
+├── app.js              Express and Socket.IO setup
+└── server.js           Connects to MongoDB and starts the app
 ```
 
----
+### API
 
-## ☁️ Deployment (Render + MongoDB Atlas)
+All routes start with `/api` and need an `Authorization: Bearer <token>` header, except sign-up, login, password reset and `/api/stats`.
 
-### 1. Set up MongoDB Atlas
-Create a free cluster at [mongodb.com/atlas](https://www.mongodb.com/atlas), allow access from `0.0.0.0/0`, and copy the connection string.
-
-### 2. Deploy on Render
-1. Push this repo to GitHub.
-2. Create a new **Web Service** on [render.com](https://render.com) pointing to your repo.
-3. Configure:
-
-| Setting | Value |
+| Route | Covers |
 |---|---|
-| **Build Command** | `npm run build` |
-| **Start Command** | `npm start` |
+| `/user` | Sign-up, login, password reset, profile, bookmarks |
+| `/groups` | Creating, joining and leaving groups, members, join codes |
+| `/resources` | Adding, editing, voting, search, uploads and downloads |
+| `/comments` | Messages on a resource |
+| `/exams` | Exams and revision checklists |
+| `/requests` | Requests for missing resources |
+| `/notifications` | The bell and unread state |
+| `/feedback` | In-app feedback |
+| `/stats` | Public totals for the landing page |
 
-4. Add these **Environment Variables** in the Render dashboard:
+## Deployment
 
-| Key | Value |
-|---|---|
-| `NODE_ENV` | `production` |
-| `MONGO_URI` | Your Atlas connection string |
-| `JWT_SECRET` | A strong random string |
-| `AWS_REGION` | Your S3 region |
-| `AWS_ACCESS_KEY_ID` | Your AWS key |
-| `AWS_SECRET_ACCESS_KEY` | Your AWS secret |
-| `AWS_S3_BUCKET` | Your bucket name |
-| `APP_URL` | `https://your-app.onrender.com` (used in password reset links) |
-| `SMTP_USER` | The Gmail address that sends reset emails |
-| `SMTP_PASS` | Its app password |
+SyncSpace runs as a single web service. On [Render](https://render.com):
 
-The build step compiles the React app into `client/dist/`. Express then serves both the API and the static frontend from the same process.
+1. Create a MongoDB Atlas cluster, allow connections from your host and copy the connection string.
+2. Create a **Web Service** from this repository.
+3. Set the build command to `npm run build` and the start command to `npm start`.
+4. Set `NODE_ENV` to `production`, then add the variables from [Configure](#2-configure). `APP_URL` is the public address, such as `https://your-app.onrender.com`.
 
----
+For file uploads, the bucket's CORS rules must allow `PUT` requests from that address.
 
-## 🔒 Security
+## Security
 
-- All API routes (except login, register, password reset, and `/stats`) are protected by a JWT `auth` middleware.
-- Everything in a group, including its live chat, is checked against current membership.
-- Login, registration, join codes, and password resets are rate limited.
-- Group-destructive actions (delete, kick member, regenerate join code) require verified group ownership.
-- S3 file access uses short-lived presigned URLs — no public bucket exposure.
-- Passwords are hashed with bcryptjs before storage.
-
----
-
-*Built with ❤️ for modern collaboration.*
+- Group content and live chat are checked against current membership. Removed members lose access at once.
+- Only the group owner can remove members, replace the join code, schedule exams or delete the group.
+- Login, sign-up, join codes and password resets are rate limited.
+- Passwords are hashed with bcrypt. Reset links work once and expire after 30 minutes.
+- Files are never public. Downloads use presigned URLs that expire after an hour.
+- Article HTML is sanitized before it is shown.
