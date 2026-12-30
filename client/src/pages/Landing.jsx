@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { ArrowRight, ArrowUp, Eye, EyeOff, Search, Users, Sun, Moon, PenLine, FileUp, MessageCircle, Link, FileText, FileIcon, Play, ThumbsUp, Bookmark, RefreshCw, Image } from 'lucide-react';
+import { ArrowRight, ArrowUp, Eye, EyeOff, Search, Users, Sun, Moon, PenLine, FileUp, Link, FileText, FileIcon, Play, ThumbsUp, Bookmark, Bell, CalendarDays, HelpCircle } from 'lucide-react';
 import api from '../api/api';
 import Avatar from '../components/Avatar';
 import Count from '../components/Count';
@@ -56,14 +56,14 @@ const SEARCHABLE = [
 const MEMBERS = [['Aiko', 'Owner'], ['Priya', 'Joined'], ['Marcus', 'Joined'], ['Tom', 'Joined']];
 
 const FEATURES = [
-  { icon: Image, title: 'Link previews', desc: 'Titles and thumbnails are fetched for you' },
+  { icon: CalendarDays, title: 'Exams', desc: 'A countdown and a shared list of what to revise' },
+  { icon: HelpCircle, title: 'Requests', desc: 'Ask for what is missing and someone can fill the gap' },
+  { icon: Bell, title: 'Notifications', desc: 'Know when someone replies or shares something new' },
   { icon: PenLine, title: 'Articles', desc: 'Write longer notes in a built-in editor' },
   { icon: FileUp, title: 'File uploads', desc: 'PDFs, documents, images and ZIPs up to 10 MB' },
-  { icon: MessageCircle, title: 'Discussion', desc: 'A live chat on every resource' },
   { icon: ThumbsUp, title: 'Voting', desc: 'Vote up what helped, vote down what didn\'t' },
   { icon: Bookmark, title: 'Bookmarks', desc: 'Keep the ones you\'ll need again' },
   { icon: Users, title: 'Members only', desc: 'Only people in the group can open its shelf' },
-  { icon: RefreshCw, title: 'New join code', desc: 'Owners can replace the code whenever they like' },
 ];
 
 function DemoVote({ start }) {
