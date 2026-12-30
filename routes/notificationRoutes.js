@@ -14,6 +14,7 @@ router.get('/', verifyToken, async (req, res) => {
             .populate('Actor', 'UserName Avatar_Url')
             .populate('Group', 'Group_Name')
             .populate('Resource', 'Name')
+            .populate('Exam', 'Title')
             .lean(),
         Notification.find({ ...mine, Read: false }).select('Group Resource Type').limit(500).lean()
     ]);
