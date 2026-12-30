@@ -25,6 +25,9 @@ const upload = multer({
 router.post('/register', async (req, res) => {
     const details = req.body;
     try {
+        if (![details.Email, details.Password, details.UserName].every(v => typeof v === 'string' && v.trim())) {
+            return res.status(400).json({ "message": "Username, email and password are required." });
+        }
         if (await User.exists({ Email: details.Email })) {
             return res.status(400).json({
                 "message": "An account with this email already exists."
@@ -62,6 +65,9 @@ router.post('/login', async (req, res) => {
         const details = req.body;
         const recievedEmail = details.Email;
         const recievedPassword = details.Password;
+        if (typeof recievedEmail !== 'string' || typeof recievedPassword !== 'string') {
+            return res.status(400).json({ "message": "Invalid E-mail/Password, Try Again" });
+        }
         const user = await User.findOne({ Email: recievedEmail });
         if (!user) {
             res.status(400).json({

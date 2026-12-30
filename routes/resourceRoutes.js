@@ -1,5 +1,6 @@
 const express=require("express");
 const verifyToken=require("../middleware/auth");
+const { isMember, requireResourceMember } = require('../middleware/membership');
 const Resource=require("../models/Resources");
 const User = require("../models/User");
 const Group = require("../models/Group");
@@ -13,8 +14,11 @@ router.post('/add',verifyToken,async (req,res)=>{
         const details=req.body;
         const userId=req.user.id;
         const groupToPost=details.groupToPost;
-        const isMember=(await User.exists({_id : userId,Groups_Part_Of : groupToPost}));
-        if(isMember){
+        if(await isMember(userId, groupToPost)){
+            // The key decides which file members can download, so it must be this group's
+            if(details.Resource_Type?.toLowerCase() === 'file' && !String(details.File_Key).startsWith(`resources/${groupToPost}/`)){
+                return res.status(400).json({ message : "Upload the file first." });
+            }
             const newResource=new Resource({
                 Group_Posted_In : groupToPost,
                 Resource_Type : details.Resource_Type,
@@ -106,6 +110,10 @@ router.post('/presign-upload', verifyToken, async (req, res) => {
             return res.status(400).json({ message: "fileName and contentType are required." });
         }
 
+        if (!(await isMember(req.user.id, groupId))) {
+            return res.status(403).json({ message: "You are not a member of this group." });
+        }
+
         const key = `resources/${groupId}/${Date.now()}-${fileName}`;
         const uploadUrl = await generatePresignedUploadUrl(key, contentType);
 
@@ -121,10 +129,10 @@ router.post('/presign-upload', verifyToken, async (req, res) => {
 });
 
 // Generate presigned download URL for a file resource
-router.get('/:resourceId/presign-download', verifyToken, async (req, res) => {
+router.get('/:resourceId/presign-download', verifyToken, requireResourceMember, async (req, res) => {
     try {
-        const resource = await Resource.findById(req.params.resourceId);
-        if (!resource || !resource.File_Key) {
+        const resource = req.resource;
+        if (!resource.File_Key) {
             return res.status(404).json({ message: "File not found." });
         }
 
@@ -247,8 +255,7 @@ router.get("/:groupId",verifyToken,async (req,res)=>{
     try{
         const groupId=req.params.groupId;
         const userId=req.user.id;
-        const isMember=(await User.exists({_id : userId,Groups_Part_Of : groupId}));
-        if(isMember){
+        if(await isMember(userId, groupId)){
             // Exclude file resources that never completed their S3 upload (no File_Key)
             const resources = await Resource.find({
                 Group_Posted_In: groupId,
@@ -272,16 +279,11 @@ router.get("/:groupId",verifyToken,async (req,res)=>{
     }
 });
 
-router.put("/:resourceId/upvote", verifyToken, async (req, res) => {
+router.put("/:resourceId/upvote", verifyToken, requireResourceMember, async (req, res) => {
     try {
         const userId = req.user.id;
-        const resourceId = req.params.resourceId;
-        const resource = await Resource.findById(resourceId);
-        
-        if (!resource) {
-            return res.status(404).json({ message: "Resource Not Found." }); 
-        }
-        
+        const resource = req.resource;
+
         if (resource.Upvotes.some(id => id.toString() === userId)) {
             resource.Upvotes.pull(userId);
             await resource.save();
@@ -300,16 +302,11 @@ router.put("/:resourceId/upvote", verifyToken, async (req, res) => {
     }
 });
 
-router.put("/:resourceId/downvote", verifyToken, async (req, res) => {
+router.put("/:resourceId/downvote", verifyToken, requireResourceMember, async (req, res) => {
     try {
         const userId = req.user.id;
-        const resourceId = req.params.resourceId;
-        const resource = await Resource.findById(resourceId);
-        
-        if (!resource) {
-            return res.status(404).json({ message: "Resource Not Found." }); 
-        }
-        
+        const resource = req.resource;
+
         if (resource.Downvotes.some(id => id.toString() === userId)) {
             resource.Downvotes.pull(userId);
             await resource.save();

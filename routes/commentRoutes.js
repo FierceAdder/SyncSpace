@@ -1,11 +1,12 @@
 const express = require("express");
 const verifyToken = require("../middleware/auth");
+const { requireResourceMember } = require("../middleware/membership");
 const Comment = require("../models/Comment");
 
 const router = express.Router();
 
 // Get comments for a resource (initial load)
-router.get('/:resourceId', verifyToken, async (req, res) => {
+router.get('/:resourceId', verifyToken, requireResourceMember, async (req, res) => {
     try {
         const comments = await Comment.find({ Resource_Id: req.params.resourceId })
             .populate('Author', 'UserName Avatar_Url')
@@ -18,10 +19,10 @@ router.get('/:resourceId', verifyToken, async (req, res) => {
 });
 
 // Add a comment
-router.post('/:resourceId', verifyToken, async (req, res) => {
+router.post('/:resourceId', verifyToken, requireResourceMember, async (req, res) => {
     try {
         const { content } = req.body;
-        if (!content || !content.trim()) {
+        if (typeof content !== 'string' || !content.trim()) {
             return res.status(400).json({ message: "Comment content is required." });
         }
 

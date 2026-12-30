@@ -43,7 +43,8 @@ router.post("/create", verifyToken, async (req, res) => {
 router.post("/join", verifyToken, async (req, res) => {
     try {
         const recievedJoinCode = req.body.Join_Code;
-        const group = await Group.findOne({ Join_Code: recievedJoinCode });
+        // An object here would be run as a query and match any group
+        const group = typeof recievedJoinCode === 'string' && await Group.findOne({ Join_Code: recievedJoinCode });
         if (!group) {
             return res.status(400).json({ message: "Invalid Join Code, Group not found" });
         }
