@@ -2,6 +2,7 @@ const express = require("express");
 const verifyToken = require("../middleware/auth");
 const { requireResourceMember } = require("../middleware/membership");
 const Comment = require("../models/Comment");
+const notify = require("../utils/notify");
 
 const router = express.Router();
 
@@ -39,9 +40,19 @@ router.post('/:resourceId', verifyToken, requireResourceMember, async (req, res)
 
         // Emit via socket.io if available
         const io = req.app.get('io');
-        if (io) {
-            io.to(`resource:${req.params.resourceId}`).emit('new_comment', populated);
-        }
+        const room = `resource:${req.params.resourceId}`;
+        io.to(room).emit('new_comment', populated);
+
+        // Everyone in the conversation, except those reading it right now
+        const reading = new Set((await io.in(room).fetchSockets()).map(s => s.data.userId));
+        const talking = await Comment.distinct('Author', { Resource_Id: req.resource._id });
+        await notify(io, {
+            type: 'comment',
+            actor: req.user.id,
+            users: [req.resource.Posted_By, ...talking].filter(id => !reading.has(String(id))),
+            group: req.resource.Group_Posted_In,
+            resource: req.resource._id
+        });
 
         res.status(201).json({ comment: populated });
     } catch (err) {

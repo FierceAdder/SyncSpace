@@ -3,6 +3,7 @@ const verifyToken=require("../middleware/auth");
 const { isMember, requireResourceMember } = require('../middleware/membership');
 const { deleteResourceData } = require('../utils/cleanup');
 const linkPreview = require('../utils/linkPreview');
+const notify = require('../utils/notify');
 const Resource=require("../models/Resources");
 const User = require("../models/User");
 const Group = require("../models/Group");
@@ -47,6 +48,7 @@ router.post('/add',verifyToken,async (req,res)=>{
             }
 
             await newResource.save();
+            await notify(req.app.get('io'), { type: 'resource', actor: userId, group: newResource.Group_Posted_In, resource: newResource._id });
             res.status(201).json({
                 "message" : "Resource added successfully"
             })

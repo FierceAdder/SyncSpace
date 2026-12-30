@@ -1,5 +1,6 @@
 const Comment = require('../models/Comment');
 const Group = require('../models/Group');
+const Notification = require('../models/Notification');
 const Resource = require('../models/Resources');
 const User = require('../models/User');
 
@@ -7,12 +8,14 @@ const User = require('../models/User');
 // so a failure part-way can be retried.
 async function deleteResourceData(resourceIds) {
     await Comment.deleteMany({ Resource_Id: { $in: resourceIds } });
+    await Notification.deleteMany({ Resource: { $in: resourceIds } });
     await User.updateMany({ Bookmarks: { $in: resourceIds } }, { $pull: { Bookmarks: { $in: resourceIds } } });
     await Resource.deleteMany({ _id: { $in: resourceIds } });
 }
 
 async function deleteGroupData(groupId) {
     await deleteResourceData(await Resource.distinct('_id', { Group_Posted_In: groupId }));
+    await Notification.deleteMany({ Group: groupId });
     await User.updateMany(
         { $or: [{ Groups_Part_Of: groupId }, { Groups_Created: groupId }] },
         { $pull: { Groups_Part_Of: groupId, Groups_Created: groupId } }
