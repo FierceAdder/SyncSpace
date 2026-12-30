@@ -1,7 +1,9 @@
 const express = require('express');
+const jwt = require('jsonwebtoken');
 const path = require('path');
 const http = require('http');
 const { Server } = require('socket.io');
+const { isValidObjectId } = require('mongoose');
 
 const userRoutes = require('./routes/userRoutes');
 const groupRoutes = require('./routes/groupRoutes');
@@ -12,6 +14,7 @@ const commentRoutes = require('./routes/commentRoutes');
 const User = require('./models/User');
 const Group = require('./models/Group');
 const Resource = require('./models/Resources');
+const { isMember } = require('./middleware/membership');
 
 const cors = require('cors');
 
@@ -39,25 +42,50 @@ function createApp() {
     // Make io accessible to route handlers via req.app.get('io')
     app.set('io', io);
 
-    // Socket.IO connection handling
+    // Same login as the API
+    io.use(async (socket, next) => {
+        try {
+            const { id } = jwt.verify(socket.handshake.auth.token, process.env.JWT_SECRET);
+            const user = await User.findById(id).select('UserName').lean();
+            if (!user) throw new Error('No such user');
+            socket.data = { userId: id, userName: user.UserName, chats: new Set() };
+            next();
+        } catch {
+            next(new Error('Please log in again.'));
+        }
+    });
+
     io.on('connection', (socket) => {
-        // Join a resource room (for live comments)
-        socket.on('join_resource', (resourceId) => {
-            socket.join(`resource:${resourceId}`);
+        const { userId, userName, chats } = socket.data;
+        const room = id => `resource:${id}`;
+        socket.join(`user:${userId}`);
+
+        socket.on('join_resource', async (resourceId) => {
+            chats.add(resourceId);
+            try {
+                const resource = isValidObjectId(resourceId) && await Resource.findById(resourceId).select('Group_Posted_In').lean();
+                // chats is checked last: the chat may have been closed while we looked
+                if (resource && await isMember(userId, resource.Group_Posted_In) && chats.has(resourceId)) {
+                    socket.join(room(resourceId));
+                }
+            } catch (err) {
+                console.log("Error : ", err);
+            }
         });
 
-        // Leave a resource room
         socket.on('leave_resource', (resourceId) => {
-            socket.leave(`resource:${resourceId}`);
+            chats.delete(resourceId);
+            socket.leave(room(resourceId));
         });
 
-        // Typing indicators
-        socket.on('typing', ({ resourceId, userName }) => {
-            socket.to(`resource:${resourceId}`).emit('user_typing', { userName });
+        socket.on('typing', (data) => {
+            const to = room(data?.resourceId);
+            if (socket.rooms.has(to)) socket.to(to).emit('user_typing', { userName });
         });
 
-        socket.on('stop_typing', ({ resourceId }) => {
-            socket.to(`resource:${resourceId}`).emit('user_stop_typing');
+        socket.on('stop_typing', (data) => {
+            const to = room(data?.resourceId);
+            if (socket.rooms.has(to)) socket.to(to).emit('user_stop_typing');
         });
     });
 

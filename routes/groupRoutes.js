@@ -7,6 +7,13 @@ const Resource = require("../models/Resources");
 
 const router = express.Router();
 
+// Take someone's open sockets out of the group's chats
+const closeChats = async (req, userId, groupId) => {
+    const resources = await Resource.find({ Group_Posted_In: groupId }).select('_id').lean();
+    // An empty list would mean every room, including their own
+    if (resources.length) req.app.get('io').in(`user:${userId}`).socketsLeave(resources.map(r => `resource:${r._id}`));
+};
+
 const generateJoinCode = () => {
     const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     let result = "";
@@ -118,6 +125,7 @@ router.put("/:groupId/leave", verifyToken, async (req, res) => {
         }
         await Group.findByIdAndUpdate(groupId, { $pull: { Members: req.user.id } });
         await User.findByIdAndUpdate(userId, { $pull: { Groups_Part_Of: groupId } });
+        await closeChats(req, userId, groupId);
         return res.status(200).json({ message: "Group Left successfully." });
     } catch (err) {
         console.log("Error : ", err);
@@ -251,6 +259,7 @@ router.delete("/:groupId/members/:memberId", verifyToken, async (req, res) => {
 
         await Group.findByIdAndUpdate(groupId, { $pull: { Members: memberId } });
         await User.findByIdAndUpdate(memberId, { $pull: { Groups_Part_Of: groupId } });
+        await closeChats(req, memberId, groupId);
 
         res.status(200).json({ message: "Member removed successfully." });
     } catch (err) {

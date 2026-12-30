@@ -76,7 +76,7 @@ export default function CommentThread({ resourceId }) {
   const handleInput = (val) => {
     setInput(val);
     if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-    emitTyping(user?.Username);
+    emitTyping();
     typingTimerRef.current = setTimeout(() => emitStopTyping(), 1500);
   };
 

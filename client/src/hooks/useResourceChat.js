@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import useSocket from './useSocket';
+import { useSocket } from '../context/SocketContext';
 import api from '../api/api';
 
 export default function useResourceChat(resourceId) {
@@ -28,30 +28,22 @@ export default function useResourceChat(resourceId) {
   useEffect(() => {
     if (!socket || !isConnected || !resourceId) return;
 
+    const onDelete = ({ commentId }) => setComments(prev => prev.filter(c => c._id !== commentId));
+    const onTyping = ({ userName }) => setTypingUser(userName);
+    const onStopTyping = () => setTypingUser(null);
+
     socket.emit('join_resource', resourceId);
-
-    socket.on('new_comment', (comment) => {
-      addOnce(comment);
-    });
-
-    socket.on('delete_comment', ({ commentId }) => {
-      setComments(prev => prev.filter(c => c._id !== commentId));
-    });
-
-    socket.on('user_typing', ({ userName }) => {
-      setTypingUser(userName);
-    });
-
-    socket.on('user_stop_typing', () => {
-      setTypingUser(null);
-    });
+    socket.on('new_comment', addOnce);
+    socket.on('delete_comment', onDelete);
+    socket.on('user_typing', onTyping);
+    socket.on('user_stop_typing', onStopTyping);
 
     return () => {
       socket.emit('leave_resource', resourceId);
-      socket.off('new_comment');
-      socket.off('delete_comment');
-      socket.off('user_typing');
-      socket.off('user_stop_typing');
+      socket.off('new_comment', addOnce);
+      socket.off('delete_comment', onDelete);
+      socket.off('user_typing', onTyping);
+      socket.off('user_stop_typing', onStopTyping);
     };
   }, [socket, isConnected, resourceId, addOnce]);
 
@@ -77,9 +69,9 @@ export default function useResourceChat(resourceId) {
     }
   }, []);
 
-  const emitTyping = useCallback((userName) => {
+  const emitTyping = useCallback(() => {
     if (socket && isConnected) {
-      socket.emit('typing', { resourceId, userName });
+      socket.emit('typing', { resourceId });
     }
   }, [socket, isConnected, resourceId]);
 
