@@ -118,6 +118,14 @@ const api = {
   addComment: (resourceId, content) => request(`/comments/${resourceId}`, { method: 'POST', body: JSON.stringify({ content }) }),
   deleteComment: (commentId) => request(`/comments/${commentId}`, { method: 'DELETE' }),
   
+  // Exams
+  getExams: (groupId) => request(`/exams/group/${groupId}`),
+  getNextExam: (from) => request(`/exams/next?from=${from}`),
+  createExam: (groupId, body) => request(`/exams/group/${groupId}`, { method: 'POST', body: JSON.stringify(body) }),
+  updateExam: (examId, body) => request(`/exams/${examId}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteExam: (examId) => request(`/exams/${examId}`, { method: 'DELETE' }),
+  tickExamItem: (examId, resourceId, done) => request(`/exams/${examId}/items/${resourceId}`, { method: 'PUT', body: JSON.stringify({ done }) }),
+
   // Notifications
   getNotifications: () => request('/notifications'),
   markNotificationsRead: (which) => request('/notifications/read', { method: 'PUT', body: JSON.stringify(which) }),

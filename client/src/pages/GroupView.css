@@ -213,8 +213,8 @@
     flex-wrap: wrap;
   }
 
-  .group-tabs { width: 100%; }
-  .group-tab { flex: 1; padding: 8px 4px; }
+  .group-tabs { width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .group-tab { flex: 1 0 auto; padding: 8px 6px; }
   .group-tab .hl { margin-left: 0; }
 
   .group-meta-row {

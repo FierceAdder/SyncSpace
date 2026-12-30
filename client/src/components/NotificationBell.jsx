@@ -11,6 +11,7 @@ const name = n => <b>{n.Resource?.Name || 'a resource'}</b>;
 
 const TEXT = {
   comment: n => n.Count > 1 ? <>{n.Count} new messages on {name(n)}</> : <>{n.Actor?.UserName || 'Someone'} wrote on {name(n)}</>,
+  exam: n => <>{n.Actor?.UserName || 'Someone'} scheduled <b>{n.Exam?.Title || 'an exam'}</b></>,
   resource: n => <>{n.Actor?.UserName || 'Someone'} shared {name(n)}</>,
 };
 
@@ -40,7 +41,8 @@ export default function NotificationBell() {
 
   const go = (n) => {
     setOpen(false);
-    navigate(`/groups/${n.Group._id}${n.Type === 'comment' ? `?chat=${n.Resource?._id}` : ''}`);
+    const where = { comment: `?chat=${n.Resource?._id}`, exam: '?tab=exams' }[n.Type] || '';
+    navigate(`/groups/${n.Group._id}${where}`);
   };
 
   const summary = `${unreadCount} unread ${unreadCount === 1 ? 'notification' : 'notifications'}`;

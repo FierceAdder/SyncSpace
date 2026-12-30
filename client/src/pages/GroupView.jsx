@@ -16,6 +16,8 @@ import ShelfFilters from '../components/ShelfFilters';
 import { arrangeShelf, EVERYTHING } from '../utils/shelf';
 import CommentThread from '../components/CommentThread';
 import { Copy, Crown, Users, RefreshCw, Trash2, LogOut, Plus, Link, Play, FileText, Check, Pencil, Save, X, PenLine, FileIcon, MessageCircle, Eye, EyeOff } from 'lucide-react';
+import ExamsTab from '../components/ExamsTab';
+import { openLink } from '../utils/sanitize';
 import { copyToClipboard } from '../utils/helpers';
 import './GroupView.css';
 
@@ -34,7 +36,10 @@ export default function GroupView() {
   const [group, setGroup] = useState(null);
   const [resources, setResources] = useState([]);
   const [members, setMembers] = useState([]);
-  const [activeTab, setActiveTab] = useState('resources');
+  // The open tab and chat live in the address, so notifications can link to them
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') || 'resources';
+  const setActiveTab = (tab) => setSearchParams(tab === 'resources' ? {} : { tab }, { replace: true });
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState(EVERYTHING);
   const [showAddResource, setShowAddResource] = useState(false);
@@ -71,8 +76,6 @@ export default function GroupView() {
   // Article viewer
   const [viewingArticle, setViewingArticle] = useState(null);
 
-  // The open chat lives in the address, so a notification can link to it
-  const [searchParams, setSearchParams] = useSearchParams();
   const chatResource = resources.find(r => r._id === searchParams.get('chat'));
 
   // Seeing the group counts as reading its news, and brings new resources onto the shelf
@@ -238,6 +241,18 @@ export default function GroupView() {
     }
   };
 
+  const openResource = (id) => {
+    const r = resources.find(x => x._id === id);
+    const type = r?.Resource_Type?.toLowerCase();
+    if (type === 'article') return setViewingArticle(r);
+    if (type === 'file') return handleDownload(id);
+    if ((type === 'link' || type === 'video') && r.Content) return openLink(r.Content);
+    // A note is read on its card
+    setFilters(EVERYTHING);
+    setActiveTab('resources');
+    setTimeout(() => document.getElementById(`resource-${id}`)?.scrollIntoView({ block: 'center' }), 50);
+  };
+
   const resetResourceForm = () => {
     setResName('');
     setResContent('');
@@ -331,7 +346,7 @@ export default function GroupView() {
   const canFilter = resources.length >= 5;
   const shelf = canFilter ? arrangeShelf(resources, filters) : resources;
 
-  const tabs = ['resources', 'members', ...(group.isOwner ? ['settings'] : [])];
+  const tabs = ['resources', 'exams', 'members', ...(group.isOwner ? ['settings'] : [])];
 
   return (
     <div className="group-view">
@@ -425,6 +440,10 @@ export default function GroupView() {
               </>
             )}
           </>
+        )}
+
+        {activeTab === 'exams' && (
+          <ExamsTab key={groupId} groupId={groupId} isOwner={group.isOwner} resources={resources} onOpen={openResource} />
         )}
 
         {activeTab === 'members' && (

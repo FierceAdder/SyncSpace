@@ -75,6 +75,7 @@ export default function ResourceCard({ resource, onVote, onDelete, canDelete, on
 
   return (
     <div
+      id={`resource-${resource._id}`}
       className={`resource-card glass ${isArticle ? 'resource-card-clickable' : ''}`}
       style={style}
       onClick={handleCardClick}

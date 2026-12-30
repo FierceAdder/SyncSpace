@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FileText, ChevronRight } from 'lucide-react';
 import api from '../api/api';
 import ResourceCard from '../components/ResourceCard';
 import StatsDetailModal from '../components/StatsDetailModal';
 import ArticleViewer from '../components/ArticleViewer';
+import { countdown, daysUntil, today } from '../utils/dates';
+import '../components/ExamsTab.css';
 import { useToast } from '../context/ToastContext';
 import './Dashboard.css';
 
@@ -11,6 +14,8 @@ export default function Dashboard() {
   const toast = useToast();
   const [resources, setResources] = useState([]);
   const [profile, setProfile] = useState(null);
+  const [exam, setExam] = useState(null);
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [statsModal, setStatsModal] = useState(null); // 'joined' | 'owned' | null
   const [viewingArticle, setViewingArticle] = useState(null);
@@ -30,6 +35,7 @@ export default function Dashboard() {
       setLoading(false);
     };
     fetchData();
+    api.getNextExam(today()).then(data => setExam(data.exam)).catch(err => console.error(err));
   }, []);
 
   const handleVote = async (resourceId, type) => {
@@ -72,6 +78,15 @@ export default function Dashboard() {
           {groupCount === 0 ? 'Join or create a group to get started' : `The latest from your ${groupCount === 1 ? 'group' : `${groupCount} groups`}`}
         </p>
       </div>
+
+      {exam && (
+        <button className="next-exam glass" onClick={() => navigate(`/groups/${exam.group.id}?tab=exams`)}>
+          <b>{countdown(daysUntil(exam.Date))}</b>
+          <span>{exam.Title}<small>{exam.group.name}</small></span>
+          {exam.items.length > 0 && <small>You have done {exam.items.filter(i => i.doneByMe).length} of {exam.items.length}</small>}
+          <ChevronRight size={16} />
+        </button>
+      )}
 
       <div className="stats-grid">
         {stats.map((s, i) => {
