@@ -49,8 +49,9 @@ export function NotificationsProvider({ children }) {
       notifications: prev.notifications.map(n =>
         covers(which, { group: n.Group?._id, resource: n.Resource?._id, type: n.Type }) ? { ...n, Read: true } : n),
     }));
-    api.markNotificationsRead(which).catch(refresh);
-  }, [refresh]);
+    // Not refreshed here: whatever is unread again would be marked again, without end
+    api.markNotificationsRead(which).catch(err => console.error('Could not mark as read:', err));
+  }, []);
 
   // { group }: anything new in it. { resource }: new messages in its chat. Neither: anything at all.
   const hasUnread = ({ group, resource } = {}) => data.unread.some(n =>

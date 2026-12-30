@@ -12,17 +12,16 @@ export default function useResourceChat(resourceId) {
     setComments(prev => prev.some(c => c._id === comment._id) ? prev : [...prev, comment]);
   }, []);
 
-  // Initial load
+  // Again after every reconnect, for whatever was said meanwhile
   useEffect(() => {
     if (!resourceId) return;
-    setLoading(true);
+    let current = true;
     api.getResourceComments(resourceId)
-      .then(data => {
-        setComments(data.comments || []);
-      })
+      .then(data => current && setComments(data.comments || []))
       .catch(err => console.error('Failed to load comments:', err))
-      .finally(() => setLoading(false));
-  }, [resourceId]);
+      .finally(() => current && setLoading(false));
+    return () => { current = false; };
+  }, [resourceId, isConnected]);
 
   // Socket room management
   useEffect(() => {

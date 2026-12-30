@@ -708,7 +708,7 @@ export default function GroupView() {
 
       {/* Chat Modal */}
       <Modal isOpen={!!chatResource} onClose={() => setSearchParams({}, { replace: true })} title={chatResource?.Name || 'Chat'} size="md">
-        {chatResource && <CommentThread resourceId={chatResource._id} />}
+        {chatResource && <CommentThread key={chatResource._id} resourceId={chatResource._id} />}
       </Modal>
 
       {/* Confirm Dialogs */}
