@@ -5,7 +5,7 @@ import { useNotifications } from '../context/NotificationsContext';
 import Avatar from './Avatar';
 import Count from './Count';
 import Highlight from './Highlight';
-import { openLink, safeUrl } from '../utils/sanitize';
+import { articleText, openLink, safeUrl } from '../utils/sanitize';
 import './ResourceCard.css';
 
 function DeleteConfirmInline({ onConfirm, onCancel }) {
@@ -107,7 +107,7 @@ export default function ResourceCard({ resource, onVote, onDelete, canDelete, on
         {/* Article preview snippet */}
         {isArticle && resource.Article_Body && (
           <p className="resource-article-snippet">
-            {resource.Article_Body.replace(/<[^>]*>/g, '').slice(0, 120)}...
+            {articleText(resource.Article_Body).slice(0, 120)}...
             <span className="resource-read-cta">Read · {readTime} min</span>
           </p>
         )}

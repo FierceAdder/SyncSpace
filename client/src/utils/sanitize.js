@@ -30,6 +30,11 @@ purifier.addHook('afterSanitizeAttributes', (node) => {
 
 export const sanitizeArticle = (html) => purifier.sanitize(html || '', ARTICLE);
 
+// Plain text for previews. Blocks get a space between them; a word that is partly bold does not.
+export const articleText = (html) => new DOMParser()
+  .parseFromString((html || '').replace(/<(?=\/?(p|div|h[1-6]|li|br|blockquote|pre)\b)/gi, ' <'), 'text/html')
+  .body.textContent.replace(/\s+/g, ' ').trim();
+
 // The address if it is a web link, otherwise null (javascript:, data: and so on)
 export function safeUrl(url) {
   for (const candidate of [url, `https://${url}`]) { // second try: pasted without https://
