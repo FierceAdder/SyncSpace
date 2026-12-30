@@ -1,0 +1,22 @@
+const Comment = require('../models/Comment');
+const Group = require('../models/Group');
+const Resource = require('../models/Resources');
+const User = require('../models/User');
+
+// Whatever hangs off a resource or a group is deleted here, dependants first,
+// so a failure part-way can be retried.
+async function deleteResourceData(resourceIds) {
+    await Comment.deleteMany({ Resource_Id: { $in: resourceIds } });
+    await Resource.deleteMany({ _id: { $in: resourceIds } });
+}
+
+async function deleteGroupData(groupId) {
+    await deleteResourceData(await Resource.distinct('_id', { Group_Posted_In: groupId }));
+    await User.updateMany(
+        { $or: [{ Groups_Part_Of: groupId }, { Groups_Created: groupId }] },
+        { $pull: { Groups_Part_Of: groupId, Groups_Created: groupId } }
+    );
+    await Group.deleteOne({ _id: groupId });
+}
+
+module.exports = { deleteResourceData, deleteGroupData };

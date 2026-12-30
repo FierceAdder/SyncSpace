@@ -10,14 +10,13 @@ const { createApp } = require('../app');
 const Group = require('../models/Group');
 const Resource = require('../models/Resources');
 
-const TEST_DB = process.env.MONGO_TEST_URI || 'mongodb://127.0.0.1:27017/syncspace_test';
+// One database per test file, so files can run at the same time
+const TEST_DB = `mongodb://127.0.0.1:27017/syncspace_${process.pid}_test`;
 
 let running;
 
 async function startApp() {
-    if (!new URL(TEST_DB).pathname.endsWith('_test')) throw new Error('Refusing to empty a database not named *_test');
     await mongoose.connect(TEST_DB, { serverSelectionTimeoutMS: 3000 });
-    await mongoose.connection.dropDatabase();
     await Promise.all(Object.values(mongoose.models).map(m => m.init().then(() => m.syncIndexes())));
     running = createApp();
     await new Promise(resolve => running.server.listen(0, '127.0.0.1', resolve));
@@ -27,6 +26,7 @@ async function startApp() {
 
 async function stopApp() {
     await running.io.close();
+    await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
 }
 

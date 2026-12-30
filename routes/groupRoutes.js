@@ -1,4 +1,6 @@
 const verifyToken = require("../middleware/auth");
+const rateLimit = require("../middleware/rateLimit");
+const { deleteGroupData } = require("../utils/cleanup");
 const express = require("express");
 const crypto = require("crypto");
 const User = require("../models/User");
@@ -47,7 +49,9 @@ router.post("/create", verifyToken, async (req, res) => {
     }
 });
 
-router.post("/join", verifyToken, async (req, res) => {
+const joinLimit = rateLimit({ name: "join", max: 10, minutes: 15, key: req => req.user.id });
+
+router.post("/join", verifyToken, joinLimit, async (req, res) => {
     try {
         const recievedJoinCode = req.body.Join_Code;
         // An object here would be run as a query and match any group
@@ -96,12 +100,7 @@ router.delete("/:groupId/delete", verifyToken, async (req, res) => {
             return res.status(404).json({ message: "Group not Found." });
         }
         if (group.Group_Owner_Id.toString() === userId) {
-            await Resource.deleteMany({ Group_Posted_In: groupId });
-            await User.updateMany(
-                { Groups_Part_Of: groupId },
-                { $pull: { Groups_Part_Of: groupId, Groups_Created: groupId } }
-            );
-            await group.deleteOne();
+            await deleteGroupData(groupId);
             return res.status(200).json({ message: "Group deleted successfully" });
         } else {
             return res.status(403).json({ message: "Unauthorized" });

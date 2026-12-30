@@ -20,6 +20,8 @@ const cors = require('cors');
 
 function createApp() {
     const app = express();
+    // One proxy sits in front in production, so req.ip is the visitor and not the proxy
+    if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
     // CORS — allow Vite dev server in development
     const corsOptions = {
@@ -108,6 +110,11 @@ function createApp() {
         } catch (err) {
             res.status(500).json({ users: 0, groups: 0, resources: 0 });
         }
+    });
+
+    app.use((err, req, res, next) => {
+        console.log("Error : ", err.message);
+        res.status(err.status || 500).json({ message: err.status ? "Invalid request." : "Error Occured" });
     });
 
     // Serve React static build in production

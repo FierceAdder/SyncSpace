@@ -1,6 +1,7 @@
 const express=require("express");
 const verifyToken=require("../middleware/auth");
 const { isMember, requireResourceMember } = require('../middleware/membership');
+const { deleteResourceData } = require('../utils/cleanup');
 const Resource=require("../models/Resources");
 const User = require("../models/User");
 const Group = require("../models/Group");
@@ -336,7 +337,7 @@ router.delete("/:resourceId",verifyToken,async (req,res)=>{
         const resourceOwner = resource.Posted_By.toString();
         const group = (await Group.findById(resource.Group_Posted_In));
         if(userId===resourceOwner || (group && userId===group.Group_Owner_Id.toString())){
-            await resource.deleteOne()
+            await deleteResourceData([resource._id]);
             res.status(200).json({
                 "message" : "Deleted resource successfully."
             });

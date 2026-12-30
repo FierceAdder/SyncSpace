@@ -7,6 +7,7 @@ const multer = require("multer");
 const router = express.Router();
 const jwtSecret = process.env.JWT_SECRET;
 const verifyToken = require('../middleware/auth');
+const rateLimit = require('../middleware/rateLimit');
 const { generatePresignedUploadUrl } = require('../utils/s3');
 
 // Multer for avatar upload (memory storage, then push to S3)
@@ -22,7 +23,9 @@ const upload = multer({
     }
 });
 
-router.post('/register', async (req, res) => {
+const registerLimit = rateLimit({ name: 'register', max: 10, minutes: 60, key: req => req.ip });
+
+router.post('/register', registerLimit, async (req, res) => {
     const details = req.body;
     try {
         if (![details.Email, details.Password, details.UserName].every(v => typeof v === 'string' && v.trim())) {
@@ -53,14 +56,15 @@ router.post('/register', async (req, res) => {
     } catch (error) {
 
         res.status(400).json({
-            message: 'Invalid Request! Try again later',
-            data: details
+            message: 'Invalid Request! Try again later'
         });
 
     }
 });
 
-router.post('/login', async (req, res) => {
+const loginLimit = rateLimit({ name: 'login', max: 10, minutes: 15, key: req => `${req.ip}:${String(req.body?.Email).toLowerCase()}` });
+
+router.post('/login', loginLimit, async (req, res) => {
     try {
         const details = req.body;
         const recievedEmail = details.Email;
