@@ -1,6 +1,7 @@
 import { Fragment, useState, useRef, useEffect } from 'react';
 import { ArrowUp, MessageCircle, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useNotifications } from '../context/NotificationsContext';
 import useResourceChat from '../hooks/useResourceChat';
 import { useToast } from '../context/ToastContext';
 import Avatar from './Avatar';
@@ -36,6 +37,12 @@ export default function CommentThread({ resourceId }) {
     emitStopTyping,
     isConnected,
   } = useResourceChat(resourceId);
+
+  const { hasUnread, markRead } = useNotifications();
+  const unread = hasUnread({ resource: resourceId });
+  useEffect(() => {
+    if (unread) markRead({ resource: resourceId });
+  }, [unread, resourceId, markRead]);
 
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);

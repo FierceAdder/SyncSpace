@@ -4,6 +4,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { SocketProvider } from './context/SocketContext';
 import { ToastProvider } from './context/ToastContext';
 import { BookmarksProvider } from './context/BookmarksContext';
+import { NotificationsProvider } from './context/NotificationsContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import Landing from './pages/Landing';
@@ -20,7 +21,7 @@ export default function App() {
     <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
-          <SocketProvider><ToastProvider><BookmarksProvider>
+          <SocketProvider><ToastProvider><BookmarksProvider><NotificationsProvider>
             <Routes>
               {/* Public */}
               <Route path="/" element={<Landing />} />
@@ -40,7 +41,7 @@ export default function App() {
               {/* Fallback */}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
-          </BookmarksProvider></ToastProvider></SocketProvider>
+          </NotificationsProvider></BookmarksProvider></ToastProvider></SocketProvider>
         </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>

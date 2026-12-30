@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, FileText, Play, ExternalLink, ThumbsUp, ThumbsDown, Bookmark, Trash2, Pencil, AlertTriangle, X, FileIcon, PenLine, Download, MessageCircle } from 'lucide-react';
 import { useBookmarks } from '../context/BookmarksContext';
+import { useNotifications } from '../context/NotificationsContext';
 import Avatar from './Avatar';
 import Count from './Count';
 import Highlight from './Highlight';
@@ -27,6 +28,7 @@ function formatFileSize(bytes) {
 
 export default function ResourceCard({ resource, onVote, onDelete, canDelete, onEdit, showGroup = false, style, onViewArticle, onViewChat, onDownload, query }) {
   const { isBookmarked, toggleBookmark } = useBookmarks();
+  const unreadChat = useNotifications().hasUnread({ resource: resource._id });
   const bookmarked = isBookmarked(resource._id);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -150,8 +152,8 @@ export default function ResourceCard({ resource, onVote, onDelete, canDelete, on
                   <Bookmark size={14} />
                 </button>
                 {onViewChat && (
-                  <button className="chat-btn" onClick={(e) => { e.stopPropagation(); onViewChat(resource); }} title="Chat">
-                    <MessageCircle size={14} />
+                  <button className="chat-btn" onClick={(e) => { e.stopPropagation(); onViewChat(resource); }} title="Chat" aria-label={unreadChat ? 'Chat, unread messages' : 'Chat'}>
+                    <span className="unread-host"><MessageCircle size={14} />{unreadChat && <i className="unread-dot" role="img" aria-label="Unread" />}</span>
                   </button>
                 )}
                 {onEdit && (

@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import api from '../api/api';
 import Avatar from './Avatar';
+import NotificationBell from './NotificationBell';
 import Highlight from './Highlight';
 import useExit from '../hooks/useExit';
 import { openLink } from '../utils/sanitize';
@@ -177,6 +178,8 @@ export default function Header({ collapsed }) {
         <button className="theme-toggle" onClick={toggleTheme} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
           {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
+
+        <NotificationBell />
 
         <div className="profile-menu-wrapper" ref={profileRef}>
           <button className="profile-btn" aria-label="Account menu" aria-expanded={showProfile} onClick={() => setShowProfile(!showProfile)}>

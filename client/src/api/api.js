@@ -118,6 +118,10 @@ const api = {
   addComment: (resourceId, content) => request(`/comments/${resourceId}`, { method: 'POST', body: JSON.stringify({ content }) }),
   deleteComment: (commentId) => request(`/comments/${commentId}`, { method: 'DELETE' }),
   
+  // Notifications
+  getNotifications: () => request('/notifications'),
+  markNotificationsRead: (which) => request('/notifications/read', { method: 'PUT', body: JSON.stringify(which) }),
+
   // Feedback
   submitFeedback: (body) => request('/feedback', { method: 'POST', body: JSON.stringify(body) }),
   getMyFeedback: () => request('/feedback/mine'),

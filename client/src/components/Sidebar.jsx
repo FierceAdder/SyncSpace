@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { Plus, UserPlus, LayoutDashboard, Bookmark, ChevronLeft, ChevronRight, Crown, Users, FolderOpen, X, Lightbulb } from 'lucide-react';
 import api from '../api/api';
 import { useToast } from '../context/ToastContext';
+import { useNotifications } from '../context/NotificationsContext';
 import Avatar from './Avatar';
 import Modal from './Modal';
 import FeedbackModal from './FeedbackModal';
@@ -25,6 +26,7 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
+  const { hasUnread } = useNotifications();
 
   const fetchGroups = async () => {
     try {
@@ -148,7 +150,7 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
                 onClick={() => navigate(`/groups/${g._id}`)}
                 title={g.Group_Name}
               >
-                <Avatar name={g.Group_Name} size={28} />
+                <span className="unread-host"><Avatar name={g.Group_Name} size={28} />{hasUnread({ group: g._id }) && <i className="unread-dot" role="img" aria-label="Unread" />}</span>
                 {/* Always rendered — CSS hides when collapsed */}
                 <div className="group-item-info sidebar-label">
                   <span className="group-item-name"><span className="hl">{g.Group_Name}</span></span>
@@ -179,7 +181,7 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
           className={`mobile-nav-item ${isGroupActive || showGroupsSheet ? 'active' : ''}`}
           onClick={() => setShowGroupsSheet(s => !s)}
         >
-          <FolderOpen size={20} />
+          <span className="unread-host"><FolderOpen size={20} />{hasUnread() && <i className="unread-dot" role="img" aria-label="Unread" />}</span>
           <span className="hl">Groups</span>
         </button>
         <button className="mobile-nav-item" onClick={() => setShowCreate(true)}>
@@ -223,7 +225,7 @@ export default function Sidebar({ collapsed, onToggle, onMouseEnter, onMouseLeav
                     className={`groups-sheet-item ${location.pathname === `/groups/${g._id}` ? 'active' : ''}`}
                     onClick={() => { navigate(`/groups/${g._id}`); setShowGroupsSheet(false); }}
                   >
-                    <Avatar name={g.Group_Name} size={36} />
+                    <span className="unread-host"><Avatar name={g.Group_Name} size={36} />{hasUnread({ group: g._id }) && <i className="unread-dot" role="img" aria-label="Unread" />}</span>
                     <div className="groups-sheet-item-info">
                       <span className="groups-sheet-item-name">{g.Group_Name}</span>
                       <span className="groups-sheet-item-meta">

@@ -384,3 +384,27 @@ mark {
     --header-height: 56px;
   }
 }
+
+/* ---- Unread ---- */
+.unread-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-mark);
+  box-shadow: 0 0 0 1px var(--color-mark-ink);
+  animation: scaleIn 200ms var(--ease-out);
+}
+
+/* Sits on the corner of whatever it marks */
+.unread-host { position: relative; display: inline-flex; }
+.unread-host > .unread-dot { position: absolute; top: -1px; right: -1px; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

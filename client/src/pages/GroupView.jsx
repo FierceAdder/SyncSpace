@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
+import { useNotifications } from '../context/NotificationsContext';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
 import ResourceCard from '../components/ResourceCard';
@@ -70,8 +71,18 @@ export default function GroupView() {
   // Article viewer
   const [viewingArticle, setViewingArticle] = useState(null);
 
-  // Chat modal
-  const [chatResource, setChatResource] = useState(null);
+  // The open chat lives in the address, so a notification can link to it
+  const [searchParams, setSearchParams] = useSearchParams();
+  const chatResource = resources.find(r => r._id === searchParams.get('chat'));
+
+  // Seeing the group counts as reading its news, and brings new resources onto the shelf
+  const { newInGroup, markRead } = useNotifications();
+  const news = newInGroup(groupId);
+  useEffect(() => {
+    if (!news) return;
+    fetchResources();
+    markRead({ group: groupId });
+  }, [news, groupId, markRead]);
 
   // Gate fetches on auth being fully resolved — prevents "token required" on direct URL load
   useEffect(() => {
@@ -405,7 +416,7 @@ export default function GroupView() {
                     canDelete={!!(user?._id && user._id === r.Posted_By?._id?.toString() || group?.isOwner)}
                     onEdit={user?._id && user._id === r.Posted_By?._id ? startEditing : undefined}
                     onViewArticle={(res) => setViewingArticle(res)}
-                    onViewChat={(res) => setChatResource(res)}
+                    onViewChat={(res) => setSearchParams({ chat: res._id })}
                     onDownload={handleDownload}
                     style={{ animationDelay: `${Math.min(i, 8) * 0.05}s` }}
                   />
@@ -620,7 +631,7 @@ export default function GroupView() {
       />
 
       {/* Chat Modal */}
-      <Modal isOpen={!!chatResource} onClose={() => setChatResource(null)} title={chatResource?.Name || 'Chat'} size="md">
+      <Modal isOpen={!!chatResource} onClose={() => setSearchParams({}, { replace: true })} title={chatResource?.Name || 'Chat'} size="md">
         {chatResource && <CommentThread resourceId={chatResource._id} />}
       </Modal>
 
