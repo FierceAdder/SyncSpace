@@ -14,11 +14,9 @@ Links, videos, notes, articles and files in one place, with a live chat on every
 
 [Features](#features) · [Getting started](#getting-started) · [Architecture](#architecture) · [Deployment](#deployment) · [Security](#security)
 
-<a href="docs/syncspace-tour.mp4"><img src="docs/screenshots/video-poster.webp" alt="Watch the SyncSpace tour, a 22-second video with sound" width="100%"></a>
-
 https://github.com/user-attachments/assets/4ac52469-5f5a-45cd-9c1d-6bdf1b024e63
 
-<p align="center"><sub><a href="docs/syncspace-tour.mp4">Watch the 22-second tour</a>, with sound. Music: <a href="https://ende.app/en">Sascha Ende</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), trimmed.</sub></p>
+<p align="center"><sub>Music: <a href="https://ende.app/en">Sascha Ende</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), trimmed.</sub></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/group-dark.webp">
