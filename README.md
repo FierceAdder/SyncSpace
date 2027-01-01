@@ -14,7 +14,7 @@ Links, videos, notes, articles and files in one place, with a live chat on every
 
 [Features](#features) · [Getting started](#getting-started) · [Architecture](#architecture) · [Deployment](#deployment) · [Security](#security)
 
-https://github.com/user-attachments/assets/4ac52469-5f5a-45cd-9c1d-6bdf1b024e63
+https://github.com/user-attachments/assets/0c61b386-5d47-4ac7-ba4a-bc618e236201
 
 <p align="center"><sub>Music: <a href="https://ende.app/en">Sascha Ende</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), trimmed.</sub></p>
 
