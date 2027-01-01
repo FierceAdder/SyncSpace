@@ -14,6 +14,10 @@ Links, videos, notes, articles and files in one place, with a live chat on every
 
 [Features](#features) · [Getting started](#getting-started) · [Architecture](#architecture) · [Deployment](#deployment) · [Security](#security)
 
+<a href="docs/syncspace-tour.mp4"><img src="docs/screenshots/video-poster.webp" alt="Watch the SyncSpace tour, a 22-second video with sound" width="100%"></a>
+
+<p align="center"><sub><a href="docs/syncspace-tour.mp4">Watch the 22-second tour</a>, with sound. Music: <a href="https://ende.app/en">Sascha Ende</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), trimmed.</sub></p>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/group-dark.webp">
   <img src="docs/screenshots/group-light.webp" alt="A group's shelf in SyncSpace, with an open request, links, notes and an article" width="100%">
@@ -52,12 +56,6 @@ A live bell and unread dots cover replies, new resources, requests and exams.
   <img src="docs/screenshots/mobile-exams.webp" alt="Exam checklist on a phone" width="32%">
   <img src="docs/screenshots/mobile-chat.webp" alt="Resource chat on a phone" width="32%">
 </p>
-
-### See it in 22 seconds
-
-<a href="docs/syncspace-tour.mp4"><img src="docs/screenshots/video-poster.webp" alt="Watch the SyncSpace tour, a 22-second video with sound" width="100%"></a>
-
-<p align="center"><sub><a href="docs/syncspace-tour.mp4">Watch the 22-second tour</a>, with sound. Music: <a href="https://ende.app/en">Sascha Ende</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), trimmed.</sub></p>
 
 ### Everything else
 
