@@ -53,6 +53,12 @@ A live bell and unread dots cover replies, new resources, requests and exams.
   <img src="docs/screenshots/mobile-chat.webp" alt="Resource chat on a phone" width="32%">
 </p>
 
+### See it in 22 seconds
+
+<a href="docs/syncspace-tour.mp4"><img src="docs/screenshots/video-poster.webp" alt="Watch the SyncSpace tour, a 22-second video with sound" width="100%"></a>
+
+<p align="center"><sub><a href="docs/syncspace-tour.mp4">Watch the 22-second tour</a>, with sound. Music: <a href="https://ende.app/en">Sascha Ende</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), trimmed.</sub></p>
+
 ### Everything else
 
 | | |
